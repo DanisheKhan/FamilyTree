@@ -5,11 +5,11 @@ import { getBloodRelationLabel } from '../relations/kinship'
 
 export const CARD_WIDTH = 220
 export const CARD_HEIGHT = 72
-export const SPOUSE_GAP = 64
-export const SPOUSE_GAP_WITH_PILL = 128
-export const ROW_HEIGHT = 180
-export const SIBLING_SEPARATION = 44
-export const SUBTREE_SEPARATION = 76
+export const SPOUSE_GAP = 56
+export const SPOUSE_GAP_WITH_PILL = 116
+export const ROW_HEIGHT = 172
+export const SIBLING_SEPARATION = 32
+export const SUBTREE_SEPARATION = 56
 
 function collectSubtreeIds(graph, rootId) {
   const subtree = new Set()

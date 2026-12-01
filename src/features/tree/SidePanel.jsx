@@ -10,6 +10,7 @@ export function SidePanel({
   person,
   graph,
   canEdit,
+  compact = false,
   onClose,
   onSetFocusCenter,
   onSelectPerson,
@@ -19,7 +20,13 @@ export function SidePanel({
   const rels = computePersonRelatives(graph, person.id)
 
   return (
-    <aside className="flex h-full w-full flex-col rounded-2xl border border-border bg-surface p-5 shadow-xs lg:w-80">
+    <aside
+      className={
+        compact
+          ? 'flex w-full flex-col rounded-xl border border-border bg-surface-muted/35 p-3.5'
+          : 'flex w-full flex-col rounded-2xl border border-border bg-surface p-4 shadow-xs'
+      }
+    >
       <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar person={person} size="md" />

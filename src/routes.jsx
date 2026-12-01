@@ -8,13 +8,20 @@ import { PeopleListPage } from './features/people/PeopleListPage'
 import { PersonFormPage } from './features/people/PersonFormPage'
 import { PersonProfilePage } from './features/people/PersonProfilePage'
 import { TreePage } from './features/tree/TreePage'
+import { TreeViewProvider } from './features/tree/TreeViewContext'
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
 
-      <Route element={<AppShell />}>
+      <Route
+        element={
+          <TreeViewProvider>
+            <AppShell />
+          </TreeViewProvider>
+        }
+      >
         <Route path="/" element={<TreePage />} />
         <Route path="/people" element={<PeopleListPage />} />
         <Route path="/people/:id" element={<PersonProfilePage />} />

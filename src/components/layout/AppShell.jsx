@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   ChevronDown,
   Download,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useSession } from '../../features/auth/useSession'
 import { useFamilyData } from '../../features/people/useFamilyData'
+import { TreeSidebarPanel } from '../../features/tree/TreeSidebarPanel'
 import { formatLifespan, getFullName, getInitials } from '../../lib/format'
 import { Avatar } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'
@@ -39,7 +40,15 @@ function NavItem({ to, icon: Icon, label, end = false, onNavigate }) {
   )
 }
 
-function SidebarContent({ canEdit, isAdmin, user, profile, role, onNavigate }) {
+function SidebarContent({
+  canEdit,
+  isAdmin,
+  user,
+  profile,
+  role,
+  isTreePage,
+  onNavigate,
+}) {
   const displayName =
     profile?.display_name || user?.email || (user ? 'Family Member' : 'Public Guest')
 
@@ -53,23 +62,23 @@ function SidebarContent({ canEdit, isAdmin, user, profile, role, onNavigate }) {
           : 'Read-only'
 
   return (
-    <div className="flex h-full flex-col justify-between bg-surface">
-      <div>
-        <div className="border-b border-border px-6 py-5">
-          <Link to="/" onClick={onNavigate} className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold tracking-tight text-white">
-              KF
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-base font-semibold text-text">Khan Family</div>
-              <div className="eyebrow">FAMILY ARCHIVE</div>
-            </div>
-          </Link>
-        </div>
+    <div className="flex h-full flex-col bg-surface">
+      <div className="flex h-16 shrink-0 items-center border-b border-border px-5">
+        <Link to="/" onClick={onNavigate} className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-xs font-bold tracking-tight text-white">
+            KF
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-text">Khan Family</div>
+            <div className="eyebrow text-[11px]">FAMILY ARCHIVE</div>
+          </div>
+        </Link>
+      </div>
 
-        <nav className="space-y-6 px-4 py-6" aria-label="Primary navigation">
+      <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5">
+        <nav className="space-y-5" aria-label="Primary navigation">
           <div>
-            <p className="eyebrow px-3.5 pb-2">FAMILY</p>
+            <p className="eyebrow px-3 pb-2">FAMILY</p>
             <div className="space-y-1">
               <NavItem to="/" icon={GitFork} label="Family Tree" end onNavigate={onNavigate} />
               <NavItem to="/people" icon={Users} label="People" onNavigate={onNavigate} />
@@ -86,7 +95,7 @@ function SidebarContent({ canEdit, isAdmin, user, profile, role, onNavigate }) {
 
           {isAdmin ? (
             <div>
-              <p className="eyebrow px-3.5 pb-2">ADMIN</p>
+              <p className="eyebrow px-3 pb-2">ADMIN</p>
               <div className="space-y-1">
                 <NavItem
                   to="/admin/members"
@@ -104,9 +113,11 @@ function SidebarContent({ canEdit, isAdmin, user, profile, role, onNavigate }) {
             </div>
           ) : null}
         </nav>
+
+        {isTreePage ? <TreeSidebarPanel onActionNavigate={onNavigate} /> : null}
       </div>
 
-      <div className="border-t border-border px-5 py-4">
+      <div className="shrink-0 border-t border-border px-5 py-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="truncate text-sm font-medium text-text">{displayName}</div>
@@ -127,6 +138,8 @@ export function AppShell() {
   const { user, profile, role, canEdit, isAdmin, signOut } = useSession()
   const { persons } = useFamilyData()
   const navigate = useNavigate()
+  const location = useLocation()
+  const isTreePage = location.pathname === '/'
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -179,13 +192,14 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-bg text-text">
       {/* Desktop fixed sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[320px] border-r border-border bg-surface lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[310px] border-r border-border bg-surface lg:block">
         <SidebarContent
           canEdit={canEdit}
           isAdmin={isAdmin}
           user={user}
           profile={profile}
           role={role}
+          isTreePage={isTreePage}
         />
       </aside>
 
@@ -212,15 +226,16 @@ export function AppShell() {
               user={user}
               profile={profile}
               role={role}
+              isTreePage={isTreePage}
               onNavigate={() => setMobileNavOpen(false)}
             />
           </aside>
         </div>
       ) : null}
 
-      <div className="flex min-h-screen flex-col lg:pl-[320px]">
+      <div className="flex min-h-screen flex-col lg:pl-[310px]">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:px-10">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:px-8">
           <div className="flex flex-1 items-center gap-3">
             <button
               type="button"
@@ -243,7 +258,7 @@ export function AppShell() {
                 }}
                 placeholder="Search person by name, nickname, or city..."
                 aria-label="Search family members"
-                className="w-full rounded-xl border border-border bg-surface-muted/60 py-2 pr-3.5 pl-10 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none"
+                className="h-10 w-full rounded-xl border border-border bg-surface-muted/60 py-2 pr-3.5 pl-10 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none"
               />
 
               {searchOpen && searchQuery.trim() ? (
@@ -340,7 +355,7 @@ export function AppShell() {
         </header>
 
         {/* Page body */}
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 lg:px-10 lg:py-10">
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 lg:px-8 lg:py-7">
           <Outlet />
         </main>
       </div>

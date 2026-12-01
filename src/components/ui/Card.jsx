@@ -11,9 +11,9 @@ export function Card({ children, className = '' }) {
 
 export function StatCard({ label, value, caption }) {
   return (
-    <Card className="p-5">
+    <Card className="p-4 lg:p-5">
       <p className="eyebrow">{label}</p>
-      <div className="stat-number mt-2">{value}</div>
+      <div className="stat-number mt-1.5">{value}</div>
       {caption ? <p className="mt-1 text-xs text-text-muted">{caption}</p> : null}
     </Card>
   )
@@ -21,12 +21,12 @@ export function StatCard({ label, value, caption }) {
 
 export function PageHeader({ eyebrow, title, subtitle, actions, className = '' }) {
   return (
-    <header className={`border-b border-border pb-6 ${className}`}>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <header className={`border-b border-border pb-5 ${className}`}>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <h1 className="page-title mt-1.5">{title}</h1>
-          {subtitle ? <p className="mt-2 text-base text-text-muted">{subtitle}</p> : null}
+          <h1 className="page-title mt-1">{title}</h1>
+          {subtitle ? <p className="mt-1.5 text-sm lg:text-base text-text-muted">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

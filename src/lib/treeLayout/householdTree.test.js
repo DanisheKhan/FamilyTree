@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildFamilyGraph } from '../relations/graph'
 import { buildDescendantsTreeLayout, selectUnionHost } from './householdTree'
+import { buildFocusTreeLayout } from './focusLayout'
 
 function makeGraph() {
   const persons = [
@@ -101,5 +102,14 @@ describe('household tree layout', () => {
         expect(boxesOverlap(layout.cards[i], layout.cards[j])).toBe(false)
       }
     }
+  })
+
+  it('centers single-couple children under union midpoint in Focus layout', () => {
+    const focus = buildFocusTreeLayout(graph, 'abdul')
+    const unionDotX = focus.unionLines[0].dotX
+    const children = focus.cards.filter((c) => ['yusuf', 'ismail', 'zubeida'].includes(c.person.id))
+    const avgChildCenterX =
+      children.reduce((sum, c) => sum + c.x + c.width / 2, 0) / children.length
+    expect(Math.abs(avgChildCenterX - unionDotX)).toBeLessThan(1)
   })
 })

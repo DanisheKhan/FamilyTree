@@ -112,6 +112,7 @@ describe('Khan Family Tree role access and screens', () => {
     expect(screen.getByText('First cousins')).toBeInTheDocument()
     expect(screen.getByText('Also under Ismail Khan')).toBeInTheDocument()
     expect(screen.getByText('Sign in')).toBeInTheDocument()
+    expect(screen.getByTitle('Reset zoom to 100%')).toBeInTheDocument()
     expect(screen.queryByText('Add Person')).not.toBeInTheDocument()
     expect(screen.queryByText('Members & Roles')).not.toBeInTheDocument()
 
@@ -120,7 +121,7 @@ describe('Khan Family Tree role access and screens', () => {
     const farhanCardBtn = farhanMatches.find((el) => el.closest('button'))
     expect(farhanCardBtn).toBeTruthy()
     fireEvent.click(farhanCardBtn)
-    expect(screen.getByText('View Profile')).toBeInTheDocument()
+    expect(screen.getAllByText('View Profile').length).toBeGreaterThan(0)
     expect(screen.queryByText('Edit Person')).not.toBeInTheDocument()
   })
 

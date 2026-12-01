@@ -183,7 +183,8 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
       person: c.person,
       roleTag: c.kind !== 'biological' ? c.kind : 'Child',
     }))
-    const childCards = layoutRowCentered(allChildren, childY, centerX)
+    const childrenCenterX = spouseCards.length === 1 ? unionLines[0].dotX : centerX
+    const childCards = layoutRowCentered(allChildren, childY, childrenCenterX)
     cards.push(...childCards)
 
     for (const cCard of childCards) {

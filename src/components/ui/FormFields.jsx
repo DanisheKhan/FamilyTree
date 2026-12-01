@@ -17,20 +17,48 @@ export function Field({ label, htmlFor, error, hint, required, children }) {
 }
 
 const inputBase =
-  'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted/60 focus:border-primary focus:outline-none disabled:bg-surface-muted disabled:text-text-muted'
+  'w-full rounded-xl border border-border bg-surface text-text placeholder:text-text-muted/60 focus:border-primary focus:outline-none disabled:bg-surface-muted disabled:text-text-muted'
 
-export const Input = forwardRef(function Input({ className = '', ...props }, ref) {
-  return <input ref={ref} className={`${inputBase} ${className}`} {...props} />
+const inputSizes = {
+  sm: 'h-9 px-3 py-1.5 text-xs',
+  md: 'h-10 px-3.5 py-2 text-sm',
+}
+
+export const Input = forwardRef(function Input(
+  { className = '', size = 'md', ...props },
+  ref,
+) {
+  return (
+    <input
+      ref={ref}
+      className={`${inputBase} ${inputSizes[size] || inputSizes.md} ${className}`}
+      {...props}
+    />
+  )
 })
 
-export const Select = forwardRef(function Select({ className = '', children, ...props }, ref) {
+export const Select = forwardRef(function Select(
+  { className = '', size = 'md', children, ...props },
+  ref,
+) {
   return (
-    <select ref={ref} className={`${inputBase} ${className}`} {...props}>
+    <select
+      ref={ref}
+      className={`${inputBase} ${inputSizes[size] || inputSizes.md} ${className}`}
+      {...props}
+    >
       {children}
     </select>
   )
 })
 
 export const Textarea = forwardRef(function Textarea({ className = '', rows = 3, ...props }, ref) {
-  return <textarea ref={ref} rows={rows} className={`${inputBase} ${className}`} {...props} />
+  return (
+    <textarea
+      ref={ref}
+      rows={rows}
+      className={`w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted/60 focus:border-primary focus:outline-none disabled:bg-surface-muted disabled:text-text-muted ${className}`}
+      {...props}
+    />
+  )
 })

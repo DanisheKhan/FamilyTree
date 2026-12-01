@@ -24,23 +24,22 @@ export function PersonCard({
         top: `${card.y}px`,
         width: `${card.width}px`,
         height: `${card.height}px`,
+        boxShadow: 'var(--shadow-card)',
       }}
-      className={`group absolute flex items-center gap-2.5 overflow-hidden rounded-xl bg-surface pr-3 pl-3.5 text-left transition-shadow focus:outline-none ${
+      className={`group absolute flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl bg-surface pr-3 pl-4 text-left transition-all focus:outline-none ${
         isLinkedDuplicate
           ? 'border border-dashed border-primary/55'
-          : 'border border-border'
-      } ${
-        selected || isCenter
-          ? 'ring-2 ring-primary'
-          : highlighted
-            ? 'ring-2 ring-accent'
-            : 'hover:border-primary/50'
+          : selected || isCenter
+            ? 'border border-primary ring-2 ring-primary/20'
+            : highlighted
+              ? 'border border-accent ring-2 ring-accent/25'
+              : 'border border-border hover:border-primary/45'
       }`}
     >
       {/* 3px gender accent left bar */}
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-[3px]"
+        className="absolute inset-y-0 left-0 z-10 w-[3px]"
         style={{ backgroundColor: isFemale ? 'var(--female-bar)' : 'var(--primary)' }}
       />
 
