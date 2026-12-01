@@ -1,0 +1,163 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from './components/ui/Toast'
+import { AuthContext } from './features/auth/useSession'
+import { AppRoutes } from './routes'
+
+const { testPersons, testUnions, testLinks } = vi.hoisted(() => ({
+  testPersons: [
+    { id: 'abdul', first_name: 'Abdul', last_name: 'Khan', nickname: 'Dada Jaan', gender: 'male', birth_date: '1930-01-01', birth_precision: 'year', death_date: '2002-05-14', is_living: false, birth_place: 'Peshawar', current_city: null, occupation: 'Engineer' },
+    { id: 'rahima', first_name: 'Rahima', last_name: 'Khan', nickname: null, gender: 'female', birth_date: '1935-01-01', birth_precision: 'year', death_date: '2008-11-02', is_living: false, birth_place: 'Peshawar', current_city: null, occupation: null },
+    { id: 'yusuf', first_name: 'Yusuf', last_name: 'Khan', nickname: null, gender: 'male', birth_date: '1953-06-15', birth_precision: 'day', death_date: null, is_living: true, birth_place: 'Peshawar', current_city: 'Islamabad', occupation: 'Physician' },
+    { id: 'ismail', first_name: 'Ismail', last_name: 'Khan', nickname: null, gender: 'male', birth_date: '1956-09-01', birth_precision: 'month', death_date: null, is_living: true, birth_place: 'Peshawar', current_city: 'Karachi', occupation: 'Architect' },
+    { id: 'amina', first_name: 'Amina', last_name: 'Siddiqui', nickname: null, gender: 'female', birth_date: '1956-03-20', birth_precision: 'day', death_date: '1988-09-12', is_living: false, birth_place: 'Rawalpindi', current_city: null, occupation: 'Teacher' },
+    { id: 'sakina', first_name: 'Sakina', last_name: 'Qureshi', nickname: null, gender: 'female', birth_date: '1962-01-01', birth_precision: 'year', death_date: null, is_living: true, birth_place: 'Multan', current_city: 'Islamabad', occupation: null },
+    { id: 'noor', first_name: 'Noor', last_name: 'Malik', nickname: null, gender: 'female', birth_date: '1960-04-11', birth_precision: 'day', death_date: null, is_living: true, birth_place: 'Lahore', current_city: 'Karachi', occupation: null },
+    { id: 'farhan', first_name: 'Farhan', last_name: 'Khan', nickname: null, gender: 'male', birth_date: '1980-03-14', birth_precision: 'day', death_date: null, is_living: true, birth_place: 'Islamabad', current_city: 'Islamabad', occupation: 'Engineer' },
+    { id: 'ayesha', first_name: 'Ayesha', last_name: 'Khan', nickname: null, gender: 'female', birth_date: '1983-07-25', birth_precision: 'day', death_date: null, is_living: true, birth_place: 'Karachi', current_city: 'Islamabad', occupation: 'Doctor' },
+    { id: 'sana', first_name: 'Sana', last_name: 'Khan', nickname: null, gender: 'female', birth_date: '1992-01-01', birth_precision: 'year', death_date: null, is_living: true, birth_place: 'Islamabad', current_city: 'Lahore', occupation: 'Designer' },
+    { id: 'zoya', first_name: 'Zoya', last_name: 'Khan', nickname: null, gender: 'female', birth_date: '2010-08-09', birth_precision: 'day', death_date: null, is_living: true, birth_place: 'Islamabad', current_city: 'Islamabad', occupation: 'Student' },
+  ],
+  testUnions: [
+    { id: 'u1', partner1_id: 'abdul', partner2_id: 'rahima', status: 'widowed', start_date: '1950-04-10', end_date: '2002-05-14' },
+    { id: 'u2', partner1_id: 'yusuf', partner2_id: 'amina', status: 'widowed', start_date: '1978-05-15', end_date: '1988-09-12' },
+    { id: 'u3', partner1_id: 'yusuf', partner2_id: 'sakina', status: 'married', start_date: '1990-02-18', end_date: null },
+    { id: 'u4', partner1_id: 'ismail', partner2_id: 'noor', status: 'married', start_date: '1981-11-08', end_date: null },
+    { id: 'u5', partner1_id: 'farhan', partner2_id: 'ayesha', status: 'married', start_date: '2008-10-18', end_date: null },
+  ],
+  testLinks: [
+    { child_id: 'yusuf', parent_id: 'abdul', kind: 'biological' },
+    { child_id: 'yusuf', parent_id: 'rahima', kind: 'biological' },
+    { child_id: 'ismail', parent_id: 'abdul', kind: 'biological' },
+    { child_id: 'ismail', parent_id: 'rahima', kind: 'biological' },
+    { child_id: 'farhan', parent_id: 'yusuf', kind: 'biological' },
+    { child_id: 'farhan', parent_id: 'amina', kind: 'biological' },
+    { child_id: 'sana', parent_id: 'yusuf', kind: 'biological' },
+    { child_id: 'sana', parent_id: 'sakina', kind: 'biological' },
+    { child_id: 'ayesha', parent_id: 'ismail', kind: 'biological' },
+    { child_id: 'ayesha', parent_id: 'noor', kind: 'biological' },
+    { child_id: 'zoya', parent_id: 'farhan', kind: 'biological' },
+    { child_id: 'zoya', parent_id: 'ayesha', kind: 'biological' },
+  ],
+}))
+
+vi.mock('./features/people/useFamilyData', async () => {
+  const { buildFamilyGraph } = await import('./lib/relations/graph')
+  const graph = buildFamilyGraph(testPersons, testUnions, testLinks)
+  return {
+    FAMILY_GRAPH_QUERY_KEY: ['family-graph'],
+    useFamilyData: () => ({
+      persons: testPersons,
+      unions: testUnions,
+      parentChild: testLinks,
+      settings: { id: 1, default_root_person_id: 'abdul' },
+      graph,
+      isLoading: false,
+      error: null,
+    }),
+    useInvalidateFamilyData: () => vi.fn(),
+  }
+})
+
+// Mock ResizeObserver used by react-zoom-pan-pinch / layout containers in jsdom
+class MockResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  globalThis.ResizeObserver = MockResizeObserver
+})
+
+function renderAt(route, role = 'guest') {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const authValue = {
+    session: role === 'guest' ? null : { user: { id: 'u1', email: `${role}@khan.test` } },
+    user: role === 'guest' ? null : { id: 'u1', email: `${role}@khan.test` },
+    profile:
+      role === 'guest'
+        ? null
+        : { user_id: 'u1', email: `${role}@khan.test`, display_name: role, role, person_id: null },
+    role,
+    canEdit: role === 'editor' || role === 'admin',
+    isAdmin: role === 'admin',
+    loading: false,
+    refreshProfile: vi.fn(),
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+  }
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthContext.Provider value={authValue}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[route]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </ToastProvider>
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('Khan Family Tree role access and screens', () => {
+  it('renders public tree read-only for guests with cousin pills and no edit/admin controls', () => {
+    renderAt('/', 'guest')
+    expect(screen.getByText('The Khan Family Tree')).toBeInTheDocument()
+    expect(screen.getByText('First cousins')).toBeInTheDocument()
+    expect(screen.getByText('Also under Ismail Khan')).toBeInTheDocument()
+    expect(screen.getByText('Sign in')).toBeInTheDocument()
+    expect(screen.queryByText('Add Person')).not.toBeInTheDocument()
+    expect(screen.queryByText('Members & Roles')).not.toBeInTheDocument()
+
+    // Clicking Farhan card opens SidePanel without Edit button
+    const farhanMatches = screen.getAllByText('Farhan Khan')
+    const farhanCardBtn = farhanMatches.find((el) => el.closest('button'))
+    expect(farhanCardBtn).toBeTruthy()
+    fireEvent.click(farhanCardBtn)
+    expect(screen.getByText('View Profile')).toBeInTheDocument()
+    expect(screen.queryByText('Edit Person')).not.toBeInTheDocument()
+  })
+
+  it('shows editor controls for editor role but hides admin routes', () => {
+    renderAt('/', 'editor')
+    expect(screen.getByText('Add Person')).toBeInTheDocument()
+    expect(screen.queryByText('Members & Roles')).not.toBeInTheDocument()
+    expect(screen.queryByText('Export Data')).not.toBeInTheDocument()
+  })
+
+  it('shows admin sidebar links for admin role', () => {
+    renderAt('/', 'admin')
+    expect(screen.getByText('Add Person')).toBeInTheDocument()
+    expect(screen.getByText('Members & Roles')).toBeInTheDocument()
+    expect(screen.getByText('Export Data')).toBeInTheDocument()
+  })
+
+  it('shows half sibling and cousin marriage details on Person Profile', () => {
+    renderAt('/people/farhan', 'guest')
+    expect(screen.getByRole('heading', { name: 'Farhan Khan' })).toBeInTheDocument()
+    expect(screen.getAllByText('First cousins').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Half sibling')).toBeInTheDocument()
+    expect(screen.queryByText('Add Parent')).not.toBeInTheDocument()
+  })
+
+  it('renders People list with status filtering and hides login signup link', () => {
+    renderAt('/people', 'guest')
+    expect(screen.getByRole('heading', { name: 'People' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Filter by status'), {
+      target: { value: 'deceased' },
+    })
+    expect(screen.getAllByText('Abdul Khan').length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText('Farhan Khan')).not.toBeInTheDocument()
+
+    renderAt('/login', 'guest')
+    expect(screen.getByText('Sign in to edit')).toBeInTheDocument()
+    expect(screen.getByText('View Family Tree without signing in')).toBeInTheDocument()
+    expect(screen.queryByText(/sign up/i)).not.toBeInTheDocument()
+  })
+})

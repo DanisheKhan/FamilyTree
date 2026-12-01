@@ -1,0 +1,365 @@
+import { getFullName } from '../format'
+
+const ORDINAL_COUSINS = [
+  'First',
+  'Second',
+  'Third',
+  'Fourth',
+  'Fifth',
+  'Sixth',
+  'Seventh',
+  'Eighth',
+]
+
+function ordinalCousinName(degree) {
+  if (degree >= 1 && degree <= ORDINAL_COUSINS.length) {
+    return ORDINAL_COUSINS[degree - 1]
+  }
+  return `${degree}th`
+}
+
+function removedPhrase(removed) {
+  if (removed === 0) return ''
+  if (removed === 1) return ' once removed'
+  if (removed === 2) return ' twice removed'
+  return ` ${removed} times removed`
+}
+
+/**
+ * Computes all biological ancestors of personId with distance(s) and immediate
+ * child-toward-person path(s) for accurate double-cousin and LCA detection.
+ */
+export function getBiologicalAncestors(graph, personId) {
+  const map = new Map()
+  if (!personId || !graph.personById.has(personId)) return map
+
+  // Each entry tracks { id, dist, viaFirstStepParentId }
+  const queue = [{ id: personId, dist: 0, branchParentId: null }]
+  const seenStates = new Set()
+
+  while (queue.length > 0) {
+    const { id, dist, branchParentId } = queue.shift()
+    const stateKey = `${id}:${dist}:${branchParentId || 'self'}`
+    if (seenStates.has(stateKey)) continue
+    seenStates.add(stateKey)
+
+    if (!map.has(id)) {
+      map.set(id, {
+        minDist: dist,
+        distances: new Set([dist]),
+        branches: new Set(branchParentId ? [branchParentId] : []),
+      })
+    } else {
+      const entry = map.get(id)
+      entry.minDist = Math.min(entry.minDist, dist)
+      entry.distances.add(dist)
+      if (branchParentId) entry.branches.add(branchParentId)
+    }
+
+    const parents = (graph.parentsOf.get(id) || []).filter((p) => p.kind === 'biological')
+    for (const parent of parents) {
+      queue.push({
+        id: parent.parentId,
+        dist: dist + 1,
+        branchParentId: dist === 0 ? parent.parentId : branchParentId,
+      })
+    }
+  }
+
+  return map
+}
+
+function areCoupleInGraph(graph, id1, id2) {
+  const unions = graph.unionsOf.get(id1) || []
+  return unions.some((u) => u.partner1_id === id2 || u.partner2_id === id2)
+}
+
+function groupAncestorCouples(graph, items) {
+  const groups = []
+  for (const item of items) {
+    const matchingGroup = groups.find((g) =>
+      g.members.some((m) => areCoupleInGraph(graph, m.ancestorId, item.ancestorId)),
+    )
+    if (matchingGroup) {
+      matchingGroup.members.push(item)
+    } else {
+      groups.push({ members: [item] })
+    }
+  }
+  return groups
+}
+
+/**
+ * Returns the closest blood relationship label between personAId and personBId,
+ * e.g. "First cousins", "Double first cousins", "Second cousins", "Half siblings".
+ * Returns null if no shared biological ancestor exists.
+ */
+export function getBloodRelationLabel(graph, personAId, personBId) {
+  if (!personAId || !personBId || personAId === personBId) return null
+
+  const ancA = getBiologicalAncestors(graph, personAId)
+  const ancB = getBiologicalAncestors(graph, personBId)
+
+  const common = []
+  for (const [ancestorId, infoA] of ancA.entries()) {
+    const infoB = ancB.get(ancestorId)
+    if (!infoB) continue
+    common.push({
+      ancestorId,
+      da: infoA.minDist,
+      db: infoB.minDist,
+      branchesA: infoA.branches,
+      branchesB: infoB.branches,
+    })
+  }
+
+  if (common.length === 0) return null
+
+  // Remove redundant higher ancestors that sit strictly above an already-matched closer common ancestor
+  const minimalCommon = common.filter((candidate) => {
+    return !common.some((other) => {
+      if (other.ancestorId === candidate.ancestorId) return false
+      if (other.da >= candidate.da || other.db >= candidate.db) return false
+      const otherAncestors = getBiologicalAncestors(graph, other.ancestorId)
+      return otherAncestors.has(candidate.ancestorId)
+    })
+  })
+
+  if (minimalCommon.length === 0) return null
+
+  // Pick closest total generational distance (da + db)
+  let bestSum = Infinity
+  for (const item of minimalCommon) {
+    bestSum = Math.min(bestSum, item.da + item.db)
+  }
+
+  // Among ties at bestSum, prefer same-generation matches
+  const closestItems = minimalCommon.filter((item) => item.da + item.db === bestSum)
+  closestItems.sort((a, b) => Math.abs(a.da - a.db) - Math.abs(b.da - b.db))
+
+  const primary = closestItems[0]
+  const sameShape = closestItems.filter((item) => item.da === primary.da && item.db === primary.db)
+
+  const da = primary.da
+  const db = primary.db
+
+  // Direct ancestor / descendant
+  if (da === 0 || db === 0) {
+    const depth = Math.max(da, db)
+    if (depth === 1) return 'Parent / Child'
+    if (depth === 2) return 'Grandparent / Grandchild'
+    return `${'Great-'.repeat(depth - 2)}Grandparent / Grandchild`
+  }
+
+  // Siblings
+  if (da === 1 && db === 1) {
+    return sameShape.length >= 2 ? 'Full siblings' : 'Half siblings'
+  }
+
+  // Aunt/Uncle <-> Niece/Nephew
+  if (da === 1 || db === 1) {
+    const olderId = da === 1 ? personAId : personBId
+    const youngerId = da === 1 ? personBId : personAId
+    const older = graph.personById.get(olderId)
+    const younger = graph.personById.get(youngerId)
+    const gap = Math.abs(da - db)
+    const prefix = gap > 1 ? 'Great-' : ''
+    const olderTerm = older?.gender === 'female' ? `${prefix}Aunt` : `${prefix}Uncle`
+    const youngerTerm = younger?.gender === 'female' ? 'Niece' : 'Nephew'
+    return `${olderTerm} / ${youngerTerm}`
+  }
+
+  // Cousins (da >= 2 && db >= 2)
+  const degree = Math.min(da, db) - 1
+  const removed = Math.abs(da - db)
+  const degreeName = ordinalCousinName(degree)
+
+  const couples = groupAncestorCouples(graph, sameShape)
+
+  if (removed === 0 && couples.length >= 2) {
+    return `Double ${degreeName.toLowerCase()} cousins`
+  }
+
+  if (couples.length === 1 && couples[0].members.length === 1 && degree === 1 && removed === 0) {
+    return 'Half first cousins'
+  }
+
+  return `${degreeName} cousins${removedPhrase(removed)}`
+}
+
+/**
+ * Derives all profile relative sections from the in-memory graph.
+ */
+export function computePersonRelatives(graph, personId) {
+  const person = graph.personById.get(personId)
+  if (!person) {
+    return {
+      parents: [],
+      spouses: [],
+      childrenByUnion: [],
+      siblings: [],
+      unclesAunts: [],
+      cousins: [],
+      grandparents: [],
+      grandchildren: [],
+    }
+  }
+
+  const parents = graph.parentsOf.get(personId) || []
+  const parentIdSet = new Set(parents.map((p) => p.parentId))
+
+  // Spouses with optional blood-relation pill
+  const spouses = (graph.spousesOf.get(personId) || []).map((entry) => ({
+    ...entry,
+    bloodRelation: getBloodRelationLabel(graph, personId, entry.spouseId),
+  }))
+
+  // Children grouped by marriage union
+  const childLinks = graph.childrenOf.get(personId) || []
+  const childrenByUnionMap = new Map()
+  for (const union of graph.unionsOf.get(personId) || []) {
+    const partnerId = union.partner1_id === personId ? union.partner2_id : union.partner1_id
+    childrenByUnionMap.set(union.id, {
+      key: union.id,
+      union,
+      otherParent: graph.personById.get(partnerId) || null,
+      children: [],
+    })
+  }
+  const soloChildren = []
+
+  for (const childLink of childLinks) {
+    const childParents = graph.parentsOf.get(childLink.childId) || []
+    const otherParentIds = childParents
+      .map((p) => p.parentId)
+      .filter((pid) => pid !== personId)
+
+    let matchedUnionId = null
+    for (const otherPid of otherParentIds) {
+      const union = (graph.unionsOf.get(personId) || []).find(
+        (u) => u.partner1_id === otherPid || u.partner2_id === otherPid,
+      )
+      if (union) {
+        matchedUnionId = union.id
+        break
+      }
+    }
+
+    if (matchedUnionId && childrenByUnionMap.has(matchedUnionId)) {
+      childrenByUnionMap.get(matchedUnionId).children.push(childLink)
+    } else {
+      soloChildren.push(childLink)
+    }
+  }
+
+  const childrenByUnion = [...childrenByUnionMap.values()].filter((g) => g.children.length > 0)
+  if (soloChildren.length > 0) {
+    childrenByUnion.push({
+      key: 'other',
+      union: null,
+      otherParent: null,
+      children: soloChildren,
+    })
+  }
+
+  // Siblings (full vs half derived from shared parents)
+  const siblingMap = new Map()
+  for (const p of parents) {
+    for (const c of graph.childrenOf.get(p.parentId) || []) {
+      if (c.childId === personId) continue
+      if (!siblingMap.has(c.childId)) {
+        siblingMap.set(c.childId, { person: c.person, sharedParentCount: 0 })
+      }
+      siblingMap.get(c.childId).sharedParentCount += 1
+    }
+  }
+
+  const siblings = [...siblingMap.values()].map((item) => {
+    const sibParents = graph.parentsOf.get(item.person.id) || []
+    let siblingType = 'Full'
+    if (item.sharedParentCount === 1 && (parents.length > 1 || sibParents.length > 1)) {
+      siblingType = 'Half'
+    } else if (item.sharedParentCount === 1 && parents.length === 1 && sibParents.length === 1) {
+      siblingType = 'Sibling'
+    }
+    return {
+      person: item.person,
+      siblingType,
+    }
+  })
+
+  // Grandparents (parents of parents)
+  const grandparentMap = new Map()
+  for (const p of parents) {
+    for (const gp of graph.parentsOf.get(p.parentId) || []) {
+      if (!grandparentMap.has(gp.parentId)) {
+        grandparentMap.set(gp.parentId, gp.person)
+      }
+    }
+  }
+  const grandparents = [...grandparentMap.values()]
+
+  // Grandchildren (children of children)
+  const grandchildMap = new Map()
+  for (const c of childLinks) {
+    for (const gc of graph.childrenOf.get(c.childId) || []) {
+      if (!grandchildMap.has(gc.childId)) {
+        grandchildMap.set(gc.childId, gc.person)
+      }
+    }
+  }
+  const grandchildren = [...grandchildMap.values()]
+
+  // Uncles & Aunts (siblings of parents)
+  const uncleAuntMap = new Map()
+  for (const p of parents) {
+    const pParents = graph.parentsOf.get(p.parentId) || []
+    for (const gp of pParents) {
+      for (const uncleAunt of graph.childrenOf.get(gp.parentId) || []) {
+        if (uncleAunt.childId === p.parentId || parentIdSet.has(uncleAunt.childId)) continue
+        if (!uncleAuntMap.has(uncleAunt.childId)) {
+          uncleAuntMap.set(uncleAunt.childId, {
+            person: uncleAunt.person,
+            side: p.person.gender === 'male' ? 'Paternal' : 'Maternal',
+          })
+        }
+      }
+    }
+  }
+  const unclesAunts = [...uncleAuntMap.values()]
+
+  // Cousins (children of uncles & aunts)
+  const cousinMap = new Map()
+  const siblingIds = new Set(siblings.map((s) => s.person.id))
+  for (const ua of unclesAunts) {
+    for (const child of graph.childrenOf.get(ua.person.id) || []) {
+      if (child.childId === personId || siblingIds.has(child.childId)) continue
+      if (!cousinMap.has(child.childId)) {
+        cousinMap.set(child.childId, {
+          person: child.person,
+          label: getBloodRelationLabel(graph, personId, child.childId) || 'First cousins',
+        })
+      }
+    }
+  }
+  const cousins = [...cousinMap.values()]
+
+  // Sort derived lists alphabetically
+  const sortByName = (a, b) => getFullName(a.person || a).localeCompare(getFullName(b.person || b))
+  siblings.sort(sortByName)
+  unclesAunts.sort(sortByName)
+  cousins.sort(sortByName)
+  grandparents.sort((a, b) => getFullName(a).localeCompare(getFullName(b)))
+  grandchildren.sort((a, b) => getFullName(a).localeCompare(getFullName(b)))
+
+  return {
+    parents,
+    spouses,
+    childrenByUnion,
+    siblings,
+    unclesAunts,
+    cousins,
+    grandparents,
+    grandchildren,
+  }
+}

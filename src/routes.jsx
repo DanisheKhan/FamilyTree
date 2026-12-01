@@ -1,0 +1,60 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AppShell } from './components/layout/AppShell'
+import { ExportPage } from './features/admin/ExportPage'
+import { MembersPage } from './features/admin/MembersPage'
+import { LoginPage } from './features/auth/LoginPage'
+import { ProtectedRoute } from './features/auth/ProtectedRoute'
+import { PeopleListPage } from './features/people/PeopleListPage'
+import { PersonFormPage } from './features/people/PersonFormPage'
+import { PersonProfilePage } from './features/people/PersonProfilePage'
+import { TreePage } from './features/tree/TreePage'
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+
+      <Route element={<AppShell />}>
+        <Route path="/" element={<TreePage />} />
+        <Route path="/people" element={<PeopleListPage />} />
+        <Route path="/people/:id" element={<PersonProfilePage />} />
+
+        <Route
+          path="/people/new"
+          element={
+            <ProtectedRoute allowedRoles={['editor', 'admin']}>
+              <PersonFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/people/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={['editor', 'admin']}>
+              <PersonFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/members"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <MembersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/export"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <ExportPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}

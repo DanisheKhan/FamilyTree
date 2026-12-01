@@ -1,13 +1,30 @@
-import './App.css'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter } from 'react-router-dom'
+import { ToastProvider } from './components/ui/Toast'
+import { AuthProvider } from './features/auth/AuthContext'
+import { AppRoutes } from './routes'
 
-function App() {
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+})
+
+export function App() {
   return (
-    <>
-      <h1>Danish Khan</h1>
-      <p>I am a freelancer. Connect with me if you want to develop a project!</p>
-      <p>Email: danishkhan.jsx@gmail.com</p>
-    </>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </ToastProvider>
+      </AuthProvider>
+    </QueryClientProvider>
   )
 }
 
-export default App;
+export default App

@@ -1,0 +1,26 @@
+:root {
+  --bg: #F4F6F5;
+  --surface: #FFFFFF;
+  --surface-muted: #EFF3F1;
+  --border: #E2E8E4;
+  --text: #0F1A15;
+  --text-muted: #5C6B63;
+  --primary: #173B2E;
+  --primary-hover: #0F2D22;
+  --accent: #1F7A4D;
+  --success-bg: #E5F3EA;
+  --success-text: #1B6B43;
+  --warning: #C98A10;
+  --danger: #B42318;
+
+  /* Tree card & connector accents */
+  --female-bar: #8DB5A0;
+  --tree-line: #9FB3A8;
+
+  /* Elevation & radii */
+  --shadow-card: 0 1px 2px rgba(16, 24, 20, 0.05);
+  --radius-card: 16px;
+  --radius-tile: 12px;
+  --radius-btn: 12px;
+  --radius-pill: 999px;
+}

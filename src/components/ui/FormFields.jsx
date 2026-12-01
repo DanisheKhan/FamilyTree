@@ -1,0 +1,36 @@
+import { forwardRef } from 'react'
+
+export function Field({ label, htmlFor, error, hint, required, children }) {
+  return (
+    <div>
+      {label ? (
+        <label htmlFor={htmlFor} className="block text-sm font-medium text-text">
+          {label}
+          {required ? <span className="ml-0.5 text-danger">*</span> : null}
+        </label>
+      ) : null}
+      <div className={label ? 'mt-1.5' : ''}>{children}</div>
+      {error ? <p className="mt-1 text-xs text-danger">{error}</p> : null}
+      {!error && hint ? <p className="mt-1 text-xs text-text-muted">{hint}</p> : null}
+    </div>
+  )
+}
+
+const inputBase =
+  'w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted/60 focus:border-primary focus:outline-none disabled:bg-surface-muted disabled:text-text-muted'
+
+export const Input = forwardRef(function Input({ className = '', ...props }, ref) {
+  return <input ref={ref} className={`${inputBase} ${className}`} {...props} />
+})
+
+export const Select = forwardRef(function Select({ className = '', children, ...props }, ref) {
+  return (
+    <select ref={ref} className={`${inputBase} ${className}`} {...props}>
+      {children}
+    </select>
+  )
+})
+
+export const Textarea = forwardRef(function Textarea({ className = '', rows = 3, ...props }, ref) {
+  return <textarea ref={ref} rows={rows} className={`${inputBase} ${className}`} {...props} />
+})
