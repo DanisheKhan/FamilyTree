@@ -33,7 +33,14 @@ function layoutRowCentered(items, y, centerX, gap = H_GAP) {
 export function buildFocusTreeLayout(graph, centerPersonId) {
   const centerPerson = graph.personById.get(centerPersonId)
   if (!centerPerson) {
-    return { cards: [], lines: [], unionLines: [], width: 600, height: 400 }
+    return {
+      cards: [],
+      lines: [],
+      unionLines: [],
+      cardLocations: new Map(),
+      width: 600,
+      height: 400,
+    }
   }
 
   const rels = computePersonRelatives(graph, centerPersonId)
@@ -218,8 +225,17 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
   }
 
   const shiftX = 64 - minX
+  const shiftedCards = cards.map((c) => ({ ...c, x: c.x + shiftX }))
+  const cardLocations = new Map()
+  for (const c of shiftedCards) {
+    cardLocations.set(c.person.id, {
+      x: c.x + CARD_WIDTH / 2,
+      y: c.y + CARD_HEIGHT / 2,
+    })
+  }
+
   return {
-    cards: cards.map((c) => ({ ...c, x: c.x + shiftX })),
+    cards: shiftedCards,
     lines: lines.map((l) => ({ ...l, x1: l.x1 + shiftX, x2: l.x2 + shiftX })),
     unionLines: unionLines.map((u) => ({
       ...u,
@@ -227,6 +243,7 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
       x2: u.x2 + shiftX,
       dotX: u.dotX + shiftX,
     })),
+    cardLocations,
     width: Math.max(600, maxX - minX + 128),
     height: Math.max(360, maxY + 64),
   }

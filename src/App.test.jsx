@@ -123,6 +123,22 @@ describe('Khan Family Tree role access and screens', () => {
     fireEvent.click(farhanCardBtn)
     expect(screen.getAllByText('View Profile').length).toBeGreaterThan(0)
     expect(screen.queryByText('Edit Person')).not.toBeInTheDocument()
+
+    // Clicking a relative inside SidePanel selects them seamlessly
+    const parentBtn = screen
+      .getAllByText('Yusuf Khan')
+      .map((el) => el.closest('button'))
+      .find((btn) => btn && !btn.style.width)
+    expect(parentBtn).toBeTruthy()
+    fireEvent.click(parentBtn)
+    expect(screen.getAllByText('Sakina Qureshi').length).toBeGreaterThan(0)
+
+    // Searching in topbar on / locates the person on the tree without leaving the page
+    const topSearch = screen.getByLabelText('Search family members')
+    fireEvent.change(topSearch, { target: { value: 'Zoya' } })
+    fireEvent.keyDown(topSearch, { key: 'Enter' })
+    expect(screen.getByText('The Khan Family Tree')).toBeInTheDocument()
+    expect(screen.getAllByText('Student').length).toBeGreaterThan(0)
   })
 
   it('shows editor controls for editor role but hides admin routes', () => {

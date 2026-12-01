@@ -30,6 +30,7 @@ export function TreeCanvas({
   selectedPersonId,
   highlightedPersonId,
   zoomScale,
+  fullBleed = false,
   onSelectCard,
   onScaleChange,
   registerControls,
@@ -43,6 +44,7 @@ export function TreeCanvas({
     if (!api || !container || !layout.width || !layout.height) return
 
     const rect = container.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
     const scaleX = (rect.width - 40) / layout.width
     const scaleY = (rect.height - 40) / layout.height
     const nextScale = Math.max(TREE_MIN_SCALE, Math.min(1, Math.min(scaleX, scaleY)))
@@ -57,6 +59,7 @@ export function TreeCanvas({
     const container = containerRef.current
     if (!api || !container) return
     const rect = container.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
     const targetScale = 1
     const posX = (rect.width - layout.width * targetScale) / 2
     const posY = Math.max(24, (rect.height - layout.height * targetScale) / 2)
@@ -70,6 +73,7 @@ export function TreeCanvas({
       const container = containerRef.current
       if (!api || !container) return
       const rect = container.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
       const targetScale = 0.95
       const posX = rect.width / 2 - x * targetScale
       const posY = rect.height / 2 - y * targetScale
@@ -114,7 +118,11 @@ export function TreeCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative h-[540px] min-h-[500px] w-full cursor-grab overflow-hidden rounded-2xl border border-border bg-surface-muted active:cursor-grabbing lg:h-[calc(100vh-230px)]"
+      className={
+        fullBleed
+          ? 'relative h-[520px] min-h-[460px] w-full flex-1 cursor-grab overflow-hidden rounded-2xl border border-border bg-surface-muted active:cursor-grabbing lg:h-full lg:min-h-0 lg:rounded-none lg:border-0'
+          : 'relative h-[540px] min-h-[500px] w-full cursor-grab overflow-hidden rounded-2xl border border-border bg-surface-muted active:cursor-grabbing lg:h-[calc(100vh-230px)]'
+      }
     >
       {/* Floating zoom & fit controls inside the canvas section */}
       <div className="absolute top-3 right-3 z-20 flex items-center gap-1 rounded-xl border border-border bg-surface/95 p-1 shadow-xs backdrop-blur-[2px]">

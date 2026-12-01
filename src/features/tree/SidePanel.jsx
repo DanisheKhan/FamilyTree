@@ -12,6 +12,7 @@ export function SidePanel({
   canEdit,
   compact = false,
   onClose,
+  onLocate,
   onSetFocusCenter,
   onSelectPerson,
 }) {
@@ -23,15 +24,15 @@ export function SidePanel({
     <aside
       className={
         compact
-          ? 'flex w-full flex-col rounded-xl border border-border bg-surface-muted/35 p-3.5'
+          ? 'flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border border-primary/25 bg-surface p-3 shadow-xs'
           : 'flex w-full flex-col rounded-2xl border border-border bg-surface p-4 shadow-xs'
       }
     >
-      <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar person={person} size="md" />
+      <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border pb-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Avatar person={person} size={compact ? 'sm' : 'md'} />
           <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold text-text">{getFullName(person)}</h3>
+            <h3 className="truncate text-sm font-semibold text-text">{getFullName(person)}</h3>
             {person.nickname ? (
               <p className="truncate text-xs text-text-muted">&ldquo;{person.nickname}&rdquo;</p>
             ) : null}
@@ -42,18 +43,31 @@ export function SidePanel({
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close side panel"
-          className="rounded-lg p-1.5 text-text-muted hover:bg-surface-muted hover:text-text"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {onLocate ? (
+            <button
+              type="button"
+              onClick={onLocate}
+              aria-label="Center selected person on tree"
+              title="Center on tree"
+              className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close side panel"
+            className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
-      <div className="mt-4 flex-1 space-y-4 overflow-y-auto text-sm">
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-xl bg-surface-muted/70 p-3.5 text-xs">
+      <div className="mt-3 flex-1 min-h-0 space-y-3 overflow-y-auto pr-0.5 text-sm">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-surface-muted/70 p-2.5 text-xs">
           <div>
             <dt className="eyebrow">Born</dt>
             <dd className="mt-0.5 font-mono text-text">
@@ -157,7 +171,7 @@ export function SidePanel({
         ) : null}
       </div>
 
-      <div className="mt-5 space-y-2 border-t border-border pt-4">
+      <div className="mt-3 shrink-0 space-y-1.5 border-t border-border pt-2.5">
         <Link to={`/people/${person.id}`} className="block">
           <Button className="w-full" size="sm">
             <ExternalLink className="h-3.5 w-3.5" />
@@ -165,24 +179,26 @@ export function SidePanel({
           </Button>
         </Link>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-full"
-          onClick={() => onSetFocusCenter?.(person.id)}
-        >
-          <Crosshair className="h-3.5 w-3.5" />
-          <span>Set as Centre (Focus)</span>
-        </Button>
+        <div className={canEdit ? 'grid grid-cols-2 gap-1.5' : ''}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            onClick={() => onSetFocusCenter?.(person.id)}
+          >
+            <Crosshair className="h-3.5 w-3.5" />
+            <span>{canEdit ? 'Focus' : 'Set as Centre (Focus)'}</span>
+          </Button>
 
-        {canEdit ? (
-          <Link to={`/people/${person.id}/edit`} className="block">
-            <Button variant="secondary" size="sm" className="w-full">
-              <Pencil className="h-3.5 w-3.5" />
-              <span>Edit Person</span>
-            </Button>
-          </Link>
-        ) : null}
+          {canEdit ? (
+            <Link to={`/people/${person.id}/edit`} className="block">
+              <Button variant="secondary" size="sm" className="w-full">
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Edit Person</span>
+              </Button>
+            </Link>
+          ) : null}
+        </div>
       </div>
     </aside>
   )

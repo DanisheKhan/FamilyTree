@@ -28,12 +28,27 @@ export function TreeViewProvider({ children }) {
   const [zoomScale, setZoomScale] = useState(0.85)
 
   const controlsRef = useRef(null)
+  const highlightTimerRef = useRef(null)
   const registerControls = useCallback((controls) => {
     controlsRef.current = controls
   }, [])
   const handleScaleChange = useCallback((nextScale) => {
     setZoomScale(nextScale)
   }, [])
+
+  const pulseHighlight = useCallback(
+    (personId) => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current)
+      }
+      setHighlightedPersonId(personId)
+      highlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedPersonId('')
+        highlightTimerRef.current = null
+      }, 1800)
+    },
+    [setHighlightedPersonId],
+  )
 
   const viewMode = focusParam ? 'focus' : localViewMode
 
@@ -72,19 +87,18 @@ export function TreeViewProvider({ children }) {
       if (card.isLinkedDuplicate && viewMode === 'descendants') {
         const canonical = layout.cardLocations?.get(card.person.id)
         if (canonical) {
-          setHighlightedPersonId(card.person.id)
+          pulseHighlight(card.person.id)
           controlsRef.current?.focusPoint(canonical.x, canonical.y)
-          window.setTimeout(() => setHighlightedPersonId(''), 1800)
         }
       }
     },
-    [viewMode, layout.cardLocations, setSelectedPersonId, setHighlightedPersonId],
+    [viewMode, layout.cardLocations, setSelectedPersonId, pulseHighlight],
   )
 
   const handleJumpSearch = useCallback(
     (personId) => {
       setSelectedPersonId(personId)
-      setHighlightedPersonId(personId)
+      pulseHighlight(personId)
       if (viewMode === 'focus') {
         setFocusPersonId(personId)
         setSearchParams({ focus: personId })
@@ -98,17 +112,24 @@ export function TreeViewProvider({ children }) {
           setSearchParams({ focus: personId })
         }
       }
-      window.setTimeout(() => setHighlightedPersonId(''), 1800)
     },
     [
       viewMode,
       layout.cardLocations,
       setSearchParams,
       setSelectedPersonId,
-      setHighlightedPersonId,
+      pulseHighlight,
       setFocusPersonId,
       setLocalViewMode,
     ],
+  )
+
+  const locatePerson = useCallback(
+    (personId) => {
+      if (!personId) return
+      handleJumpSearch(personId)
+    },
+    [handleJumpSearch],
   )
 
   const switchToDescendants = useCallback(() => {
@@ -131,13 +152,14 @@ export function TreeViewProvider({ children }) {
 
   const selectPerson = useCallback(
     (pid) => {
-      setSelectedPersonId(pid)
-      if (viewMode === 'focus' && pid) {
-        setFocusPersonId(pid)
-        setSearchParams({ focus: pid })
+      if (!pid) {
+        setSelectedPersonId('')
+        setHighlightedPersonId('')
+        return
       }
+      handleJumpSearch(pid)
     },
-    [viewMode, setSearchParams, setSelectedPersonId, setFocusPersonId],
+    [handleJumpSearch, setSelectedPersonId, setHighlightedPersonId],
   )
 
   const value = useMemo(
@@ -162,6 +184,7 @@ export function TreeViewProvider({ children }) {
       switchToDescendants,
       switchToFocus,
       selectPerson,
+      locatePerson,
       handleSelectCard,
       handleJumpSearch,
       registerControls,
@@ -187,6 +210,7 @@ export function TreeViewProvider({ children }) {
       switchToDescendants,
       switchToFocus,
       selectPerson,
+      locatePerson,
       handleSelectCard,
       handleJumpSearch,
       registerControls,
