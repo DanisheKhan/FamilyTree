@@ -17,7 +17,7 @@ export function Field({ label, htmlFor, error, hint, required, children }) {
 }
 
 const inputBase =
-  'w-full rounded-xl border border-border bg-surface text-text placeholder:text-text-muted/60 focus:border-primary focus:outline-none disabled:bg-surface-muted disabled:text-text-muted'
+  'rounded-xl border border-border bg-surface text-text placeholder:text-text-muted/60 focus:border-primary focus:outline-none disabled:bg-surface-muted disabled:text-text-muted'
 
 const inputSizes = {
   sm: 'h-9 px-3 py-1.5 text-xs',
@@ -25,26 +25,26 @@ const inputSizes = {
 }
 
 export const Input = forwardRef(function Input(
-  { className = '', size = 'md', ...props },
+  { className = '', size = 'md', fullWidth = true, ...props },
   ref,
 ) {
   return (
     <input
       ref={ref}
-      className={`${inputBase} ${inputSizes[size] || inputSizes.md} ${className}`}
+      className={`${fullWidth ? 'w-full' : 'w-auto'} ${inputBase} ${inputSizes[size] || inputSizes.md} ${className}`}
       {...props}
     />
   )
 })
 
 export const Select = forwardRef(function Select(
-  { className = '', size = 'md', children, ...props },
+  { className = '', size = 'md', fullWidth = true, children, ...props },
   ref,
 ) {
   return (
     <select
       ref={ref}
-      className={`${inputBase} ${inputSizes[size] || inputSizes.md} ${className}`}
+      className={`${fullWidth ? 'w-full' : 'w-auto'} ${inputBase} ${inputSizes[size] || inputSizes.md} ${className}`}
       {...props}
     >
       {children}

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Info, Map as MapIcon, Maximize2, Minus, ZoomIn, ZoomOut } from 'lucide-react'
+import { Info, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
-import { Button } from '../../components/ui/Button'
 import { buildRoundedStepPath, buildTopArchPath } from '../../lib/treeLayout/connectorPath'
 import { CARD_HEIGHT, ROW_HEIGHT } from '../../lib/treeLayout/householdTree'
 import { PersonCard } from './PersonCard'
@@ -675,58 +674,55 @@ export function TreeCanvas({
           />
         ) : null}
 
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-surface/95 p-1 shadow-sm backdrop-blur-xs">
-          <Button
-            variant="ghost"
-            size="sm"
+        <div className="flex items-center gap-0.5 rounded-2xl border border-border bg-surface/95 p-1 shadow-sm backdrop-blur-xs">
+          <button
+            type="button"
             onClick={() => transformRef.current?.zoomOut(0.12, 140, 'easeOut')}
             aria-label="Zoom out"
             title="Zoom out"
-            className="h-8 w-8 px-0"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
           >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </Button>
+            <Minus className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={resetToActualSize}
             title="Reset zoom to 100%"
-            className="inline-flex h-8 min-w-[50px] cursor-pointer items-center justify-center rounded-lg px-2 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+            className="inline-flex h-8 min-w-[48px] cursor-pointer items-center justify-center rounded-xl px-2 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted"
           >
             {Math.round(zoomScale * 100)}%
           </button>
-          <Button
-            variant="ghost"
-            size="sm"
+          <button
+            type="button"
             onClick={() => transformRef.current?.zoomIn(0.12, 140, 'easeOut')}
             aria-label="Zoom in"
             title="Zoom in"
-            className="h-8 w-8 px-0"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
           >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </Button>
-          <div className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
-          <Button
-            variant="ghost"
-            size="sm"
+            <Plus className="h-4 w-4" />
+          </button>
+          <div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+          <button
+            type="button"
             onClick={fitToScreen}
             title="Fit tree to screen"
-            className="h-8 px-2.5 text-xs text-text"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
           >
             <Maximize2 className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Fit</span>
-          </Button>
+          </button>
           <button
             type="button"
             onClick={() => setMinimapOpen((v) => !v)}
             title="Toggle minimap"
             aria-label="Toggle minimap"
-            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl transition-colors ${
               minimapOpen
                 ? 'bg-primary text-white'
                 : 'text-text-muted hover:bg-surface-muted hover:text-text'
             }`}
           >
-            <MapIcon className="h-3.5 w-3.5" />
+            <MapIcon className="h-4 w-4" />
           </button>
         </div>
       </div>

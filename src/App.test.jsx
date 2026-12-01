@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from './components/ui/Toast'
@@ -186,5 +186,24 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     expect(screen.getByText('Sign in to edit')).toBeInTheDocument()
     expect(screen.getByText('View Family Tree without signing in')).toBeInTheDocument()
     expect(screen.queryByText(/sign up/i)).not.toBeInTheDocument()
+  })
+
+  it('opens Relationship Finder from Compare button and traces connection path inline', () => {
+    renderAt('/', 'guest')
+    const compareBtn = screen.getByTitle('Compare relationship between two members')
+    fireEvent.click(compareBtn)
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Relationship Finder')).toBeInTheDocument()
+    expect(within(dialog).getByText('Choose second person')).toBeInTheDocument()
+
+    const filterInput = within(dialog).getByLabelText('Filter family members to compare')
+    fireEvent.change(filterInput, { target: { value: 'Zoya' } })
+    const zoyaOption = within(dialog).getByText('Zoya Khan').closest('button')
+    expect(zoyaOption).toBeTruthy()
+    fireEvent.click(zoyaOption)
+
+    expect(within(dialog).getByText('Great-Grandparent / Grandchild')).toBeInTheDocument()
+    expect(within(dialog).getByText('CONNECTION PATH')).toBeInTheDocument()
   })
 })

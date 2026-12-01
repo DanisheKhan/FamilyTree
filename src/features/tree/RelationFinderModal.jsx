@@ -1,71 +1,306 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, ArrowRight, Crosshair, GitFork, Sparkles } from 'lucide-react'
-import { PersonPicker } from '../../components/PersonPicker'
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Check,
+  Crosshair,
+  GitFork,
+  Search,
+  Sparkles,
+  UserCheck,
+  X,
+} from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
-import { Field } from '../../components/ui/FormFields'
 import { Modal } from '../../components/ui/Modal'
 import { formatLifespan, getFullName } from '../../lib/format'
-import { findRelationshipPath } from '../../lib/relations/kinship'
+import { computeGenerationDepths, findRelationshipPath } from '../../lib/relations/kinship'
 
-function RelationFinderBody({ persons, graph, initialPersonAId, initialPersonBId, onClose, onFocusPerson }) {
+function PersonSlotCard({ label, person, generation, isActive, onClick, onClear }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onClick()
+        }
+      }}
+      className={`group relative flex cursor-pointer items-center justify-between gap-2.5 rounded-2xl border p-3 text-left transition-all ${
+        isActive
+          ? 'border-primary bg-surface ring-2 ring-primary/20 shadow-xs'
+          : person
+            ? 'border-border bg-surface hover:border-primary/45'
+            : 'border-dashed border-border bg-surface-muted/40 hover:border-primary/45'
+      }`}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        {person ? (
+          <Avatar person={person} size="sm" showStatusDot />
+        ) : (
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-dashed border-border bg-surface text-text-muted">
+            <UserCheck className="h-4 w-4" />
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="eyebrow text-[10px]">{label}</span>
+            {generation ? (
+              <span className="rounded bg-surface-muted px-1 py-0 font-mono text-[9.5px] font-semibold text-text-muted">
+                G{generation}
+              </span>
+            ) : null}
+          </div>
+          {person ? (
+            <>
+              <div className="truncate text-sm font-semibold text-text">{getFullName(person)}</div>
+              <div className="truncate font-mono text-[11px] text-text-muted">
+                {formatLifespan(person)}
+              </div>
+            </>
+          ) : (
+            <div className="mt-0.5 truncate text-xs font-medium text-text-muted">
+              Click to choose member...
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1">
+        {person && onClear ? (
+          <button
+            type="button"
+            aria-label={`Clear ${label.toLowerCase()}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onClear()
+            }}
+            className="rounded-lg p-1 text-text-muted opacity-75 transition-colors hover:bg-surface-muted hover:text-text hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+        <span
+          className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
+            isActive
+              ? 'bg-primary text-white'
+              : 'bg-surface-muted text-text-muted group-hover:text-text'
+          }`}
+        >
+          {isActive ? 'Picking' : person ? 'Change' : 'Select'}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function RelationFinderBody({
+  persons,
+  graph,
+  initialPersonAId,
+  initialPersonBId,
+  onClose,
+  onFocusPerson,
+}) {
   const navigate = useNavigate()
   const [personAId, setPersonAId] = useState(initialPersonAId || persons[0]?.id || '')
   const [personBId, setPersonBId] = useState(initialPersonBId || '')
+  const [pickingSlot, setPickingSlot] = useState(() =>
+    initialPersonBId ? null : initialPersonAId || persons[0]?.id ? 'B' : 'A',
+  )
+  const [query, setQuery] = useState('')
+
+  const generationMap = useMemo(() => {
+    const dated = [...persons]
+      .filter((p) => p.birth_date)
+      .sort((a, b) => a.birth_date.localeCompare(b.birth_date))
+    const rootId = dated[0]?.id || persons[0]?.id
+    return computeGenerationDepths(graph, rootId)
+  }, [persons, graph])
+
+  const personA = personAId ? graph.personById.get(personAId) : null
+  const personB = personBId ? graph.personById.get(personBId) : null
 
   const result = useMemo(() => {
     if (!personAId || !personBId) return null
     return findRelationshipPath(graph, personAId, personBId)
   }, [graph, personAId, personBId])
 
-  const personA = personAId ? graph.personById.get(personAId) : null
-  const personB = personBId ? graph.personById.get(personBId) : null
+  const excludedId = pickingSlot === 'A' ? personBId : pickingSlot === 'B' ? personAId : ''
+  const selectedInSlot = pickingSlot === 'A' ? personAId : personBId
+
+  const filteredPeople = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return persons
+      .filter((p) => p.id !== excludedId)
+      .filter((p) => {
+        if (!q) return true
+        const full = getFullName(p).toLowerCase()
+        const nick = (p.nickname || '').toLowerCase()
+        const city = (p.current_city || '').toLowerCase()
+        const place = (p.birth_place || '').toLowerCase()
+        return full.includes(q) || nick.includes(q) || city.includes(q) || place.includes(q)
+      })
+  }, [persons, excludedId, query])
 
   const handleSwap = () => {
     setPersonAId(personBId)
     setPersonBId(personAId)
   }
 
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
-        <Field label="First person">
-          <PersonPicker
-            persons={persons}
-            graph={graph}
-            value={personAId}
-            onChange={setPersonAId}
-            placeholder="Pick first person..."
-          />
-        </Field>
+  const handlePickPerson = (pid) => {
+    if (pickingSlot === 'A') {
+      setPersonAId(pid)
+      setQuery('')
+      setPickingSlot(personBId ? null : 'B')
+    } else {
+      setPersonBId(pid)
+      setQuery('')
+      setPickingSlot(personAId ? null : 'A')
+    }
+  }
 
-        <div className="flex justify-center pb-0.5">
+  const getParentsSummary = (personId) => {
+    const parents = graph?.parentsOf.get(personId) || []
+    if (parents.length === 0) return ''
+    return `of ${parents.map((p) => getFullName(p.person)).join(' & ')}`
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Two-slot Person Selector Header */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+        <PersonSlotCard
+          label="First person"
+          person={personA}
+          generation={personA ? generationMap.get(personA.id) : null}
+          isActive={pickingSlot === 'A'}
+          onClick={() => {
+            setQuery('')
+            setPickingSlot((prev) => (prev === 'A' && personA && personB ? null : 'A'))
+          }}
+          onClear={() => {
+            setPersonAId('')
+            setPickingSlot('A')
+          }}
+        />
+
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={handleSwap}
             title="Swap people"
             aria-label="Swap first and second person"
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
           >
             <ArrowLeftRight className="h-4 w-4" />
           </button>
         </div>
 
-        <Field label="Second person">
-          <PersonPicker
-            persons={persons}
-            graph={graph}
-            value={personBId}
-            onChange={setPersonBId}
-            excludeIds={personAId ? [personAId] : []}
-            placeholder="Pick second person..."
-          />
-        </Field>
+        <PersonSlotCard
+          label="Second person"
+          person={personB}
+          generation={personB ? generationMap.get(personB.id) : null}
+          isActive={pickingSlot === 'B'}
+          onClick={() => {
+            setQuery('')
+            setPickingSlot((prev) => (prev === 'B' && personA && personB ? null : 'B'))
+          }}
+          onClear={() => {
+            setPersonBId('')
+            setPickingSlot('B')
+          }}
+        />
       </div>
 
-      {result && personA && personB ? (
+      {/* In-Flow Selector OR Relationship Result (never overlapping!) */}
+      {pickingSlot ? (
+        <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-muted/45 px-3.5 py-2.5">
+            <span className="text-xs font-semibold text-text">
+              {pickingSlot === 'A' ? 'Choose first person' : 'Choose second person'}
+            </span>
+            {personA && personB ? (
+              <button
+                type="button"
+                onClick={() => setPickingSlot(null)}
+                className="cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-surface"
+              >
+                Back to result
+              </button>
+            ) : null}
+          </div>
+
+          <div className="border-b border-border p-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+              <input
+                type="search"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name, nickname, or city..."
+                aria-label="Filter family members to compare"
+                className="h-9 w-full rounded-xl border border-border bg-surface-muted/55 pr-3 pl-9 text-sm text-text placeholder:text-text-muted/70 focus:border-primary focus:bg-surface focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-64 divide-y divide-border overflow-y-auto">
+            {filteredPeople.length === 0 ? (
+              <div className="px-4 py-8 text-center text-sm text-text-muted">
+                No matching family member found.
+              </div>
+            ) : (
+              filteredPeople.map((p) => {
+                const isSelected = selectedInSlot === p.id
+                const gen = generationMap.get(p.id)
+                const parentHint = getParentsSummary(p.id)
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handlePickPerson(p.id)}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-muted/70 ${
+                      isSelected ? 'bg-surface-muted/60' : ''
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar person={p} size="sm" showStatusDot />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-text">
+                            {getFullName(p)}
+                          </span>
+                          {gen ? (
+                            <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+                              G{gen}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="truncate text-xs text-text-muted">
+                          {parentHint || p.current_city || p.birth_place || 'Khan Family'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-xs text-text-muted">
+                        {formatLifespan(p)}
+                      </span>
+                      {isSelected ? <Check className="h-4 w-4 text-primary" /> : null}
+                    </div>
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      ) : result && personA && personB ? (
         <div className="rounded-2xl border border-border bg-surface-muted/45 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -87,7 +322,7 @@ function RelationFinderBody({ persons, graph, initialPersonAId, initialPersonBId
           {result.steps.length > 0 ? (
             <div className="mt-4 space-y-2">
               <p className="eyebrow">CONNECTION PATH</p>
-              <div className="space-y-1.5">
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
                 {result.steps.map((step, idx) => (
                   <div
                     key={`${step.from.id}-${step.to.id}-${idx}`}
@@ -153,16 +388,7 @@ function RelationFinderBody({ persons, graph, initialPersonAId, initialPersonBId
             </Button>
           </div>
         </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-border bg-surface-muted/30 px-4 py-8 text-center text-sm text-text-muted">
-          Select two people above to inspect how they are related by blood or marriage.
-          {personA ? (
-            <div className="mt-2 font-mono text-xs">
-              Starting from {getFullName(personA)} ({formatLifespan(personA)})
-            </div>
-          ) : null}
-        </div>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -180,7 +406,7 @@ export function RelationFinderModal({
     <Modal
       open={open}
       onClose={onClose}
-      maxWidth="max-w-xl"
+      maxWidth="max-w-2xl"
       title="Relationship Finder"
       subtitle="Trace blood ties, cousin degrees, and marriage links between any two family members."
     >

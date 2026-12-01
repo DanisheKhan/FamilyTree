@@ -114,7 +114,7 @@ describe('household tree layout', () => {
   })
 
   it('allocates wide spouse clearance for cousin pills and supports branch collapse', () => {
-    expect(getSpouseGap('Double first cousins')).toBeGreaterThanOrEqual(180)
+    expect(getSpouseGap('Double first cousins')).toBeGreaterThanOrEqual(160)
 
     const full = buildDescendantsTreeLayout(graph, 'abdul')
     expect(full.cards.some((c) => c.person.id === 'zoya')).toBe(true)

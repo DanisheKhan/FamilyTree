@@ -372,42 +372,42 @@ export function AppShell() {
             </button>
 
             {statsOpen ? (
-              <div className="absolute top-full right-0 z-40 mt-2 w-72 rounded-2xl border border-border bg-surface p-4 shadow-lg">
+              <div className="absolute top-full right-0 z-40 mt-2 w-80 rounded-2xl border border-border bg-surface p-4 shadow-lg">
                 <div className="flex items-center justify-between">
                   <p className="eyebrow">ARCHIVE OVERVIEW</p>
                   <Badge tone="neutral">{roleLabel}</Badge>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-accent">{livingCount}</div>
-                    <div className="text-text-muted">Living members</div>
+                    <div className="mt-0.5 text-text-muted">Living members</div>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-text-muted">
                       {deceasedCount}
                     </div>
-                    <div className="text-text-muted">Deceased</div>
+                    <div className="mt-0.5 text-text-muted">Deceased</div>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-text">
                       {marriedCouplesCount}
                     </div>
-                    <div className="text-text-muted">
-                      Active couples ({unions.length} unions)
+                    <div className="mt-0.5 text-text-muted">
+                      Active couples ({unions.length})
                     </div>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-text">{citiesCount}</div>
-                    <div className="text-text-muted">Cities represented</div>
+                    <div className="mt-0.5 text-text-muted">Cities represented</div>
                   </div>
                 </div>
-                <div className="mt-3 flex items-center gap-2 border-t border-border pt-3">
+                <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-border pt-3">
                   <Link
                     to="/people"
                     onClick={() => setStatsOpen(false)}
-                    className="flex-1 rounded-xl border border-border bg-surface px-3 py-1.5 text-center text-xs font-medium text-text hover:bg-surface-muted"
+                    className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
                   >
-                    Browse Directory
+                    Directory
                   </Link>
                   <button
                     type="button"
@@ -415,7 +415,7 @@ export function AppShell() {
                       setStatsOpen(false)
                       openRelationFinder()
                     }}
-                    className="flex-1 cursor-pointer rounded-xl bg-primary px-3 py-1.5 text-center text-xs font-medium text-white hover:bg-primary-hover"
+                    className="inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-primary px-3 text-xs font-medium text-white transition-colors hover:bg-primary-hover"
                   >
                     Relation Finder
                   </button>

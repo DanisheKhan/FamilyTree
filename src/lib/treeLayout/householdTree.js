@@ -3,17 +3,17 @@ import { getFullName } from '../format'
 import { getOtherPartnerId } from '../relations/graph'
 import { getBloodRelationLabel } from '../relations/kinship'
 
-export const CARD_WIDTH = 236
-export const CARD_HEIGHT = 84
-export const SPOUSE_GAP = 64
-export const SPOUSE_GAP_WITH_PILL = 148
-export const ROW_HEIGHT = 188
-export const SIBLING_SEPARATION = 34
-export const SUBTREE_SEPARATION = 60
+export const CARD_WIDTH = 216
+export const CARD_HEIGHT = 78
+export const SPOUSE_GAP = 48
+export const SPOUSE_GAP_WITH_PILL = 128
+export const ROW_HEIGHT = 170
+export const SIBLING_SEPARATION = 24
+export const SUBTREE_SEPARATION = 42
 
 export function getSpouseGap(bloodLabel) {
   if (!bloodLabel) return SPOUSE_GAP
-  return Math.max(SPOUSE_GAP_WITH_PILL, Math.ceil(bloodLabel.length * 7.2 + 56))
+  return Math.max(SPOUSE_GAP_WITH_PILL, Math.ceil(bloodLabel.length * 6.4 + 38))
 }
 
 function collectSubtreeIds(graph, rootId) {
@@ -301,8 +301,8 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
   const positioned = layoutTree(rootHierarchy)
   const descendants = positioned.descendants()
 
-  const PADDING_X = 72
-  const PADDING_Y = 64
+  const PADDING_X = 48
+  const PADDING_Y = 56
 
   let minX = Infinity
   let maxX = -Infinity

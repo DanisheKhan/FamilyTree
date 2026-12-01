@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
   Crosshair,
@@ -29,7 +28,7 @@ export function PeopleListPage() {
   const navigate = useNavigate()
   const { canEdit } = useSession()
   const { persons, graph, isLoading, error } = useFamilyData()
-  const { generationByPersonId, openRelationFinder } = useTreeView()
+  const { generationByPersonId } = useTreeView()
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -221,20 +220,14 @@ export function PeopleListPage() {
         title="People"
         subtitle="Browse, filter by generation or city, and jump directly to anyone on the tree."
         actions={
-          <>
-            <Button variant="secondary" onClick={() => openRelationFinder()}>
-              <ArrowLeftRight className="h-4 w-4" />
-              <span>Compare Relation</span>
-            </Button>
-            {canEdit ? (
-              <Link to="/people/new">
-                <Button>
-                  <Plus className="h-4 w-4" />
-                  <span>Add Person</span>
-                </Button>
-              </Link>
-            ) : null}
-          </>
+          canEdit ? (
+            <Link to="/people/new">
+              <Button>
+                <Plus className="h-4 w-4" />
+                <span>Add Person</span>
+              </Button>
+            </Link>
+          ) : null
         }
       />
 
@@ -336,10 +329,11 @@ export function PeopleListPage() {
           <div className="flex items-center gap-2">
             <Select
               size="sm"
+              fullWidth={false}
               aria-label="Sort members"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="h-8 w-auto min-w-[140px]"
+              className="h-8 text-xs"
             >
               <option value="name">Sort: Name (A–Z)</option>
               <option value="generation">Sort: Generation</option>
@@ -347,12 +341,12 @@ export function PeopleListPage() {
               <option value="birth_desc">Sort: Birth Year (Newest)</option>
             </Select>
 
-            <div className="hidden items-center rounded-xl border border-border bg-surface-muted/70 p-0.5 md:inline-flex">
+            <div className="hidden h-8 items-center rounded-xl border border-border bg-surface-muted/70 p-0.5 md:inline-flex">
               <button
                 type="button"
                 onClick={() => setViewLayout('table')}
                 aria-label="Table view"
-                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg ${
+                className={`inline-flex h-full w-7 cursor-pointer items-center justify-center rounded-lg ${
                   viewLayout === 'table' ? 'bg-surface text-text shadow-xs' : 'text-text-muted'
                 }`}
               >
@@ -362,7 +356,7 @@ export function PeopleListPage() {
                 type="button"
                 onClick={() => setViewLayout('cards')}
                 aria-label="Card grid view"
-                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg ${
+                className={`inline-flex h-full w-7 cursor-pointer items-center justify-center rounded-lg ${
                   viewLayout === 'cards' ? 'bg-surface text-text shadow-xs' : 'text-text-muted'
                 }`}
               >

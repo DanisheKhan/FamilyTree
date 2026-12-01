@@ -2,9 +2,9 @@ import { getOtherPartnerId } from '../relations/graph'
 import { computePersonRelatives, getBloodRelationLabel } from '../relations/kinship'
 import { CARD_HEIGHT, CARD_WIDTH, getSpouseGap } from './householdTree'
 
-const H_GAP = 40
-const PAIR_GAP = 56
-const V_GAP = 92
+const H_GAP = 32
+const PAIR_GAP = 48
+const V_GAP = 84
 
 function layoutRowCentered(items, y, centerX, gap = H_GAP) {
   if (items.length === 0) return []

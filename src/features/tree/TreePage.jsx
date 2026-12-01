@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Expand, GitFork, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown, Expand, GitFork, Layers, RotateCcw } from 'lucide-react'
 import { PersonPicker } from '../../components/PersonPicker'
 import { EmptyState } from '../../components/ui/Avatar'
-import { Select } from '../../components/ui/FormFields'
 import { useSession } from '../auth/useSession'
 import {
   AddChildModal,
@@ -14,6 +13,72 @@ import {
 import { SidePanel } from './SidePanel'
 import { TreeCanvas } from './TreeCanvas'
 import { useTreeView } from './treeSidebarContext'
+
+function DepthSelector({ generationsCount, maxDepth, onChange }) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const handleOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [open])
+
+  const options = [
+    { value: null, label: `All ${generationsCount} Gens` },
+    ...Array.from({ length: generationsCount - 1 }, (_, i) => ({
+      value: i + 2,
+      label: `${i + 2} Generations`,
+    })),
+  ]
+
+  const activeLabel =
+    maxDepth === null ? `All ${generationsCount} Gens` : `${maxDepth} Gens`
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-label="Visible generations"
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted/60"
+      >
+        <Layers className="h-3.5 w-3.5 text-text-muted" />
+        <span className="whitespace-nowrap">{activeLabel}</span>
+        <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+      </button>
+
+      {open ? (
+        <div className="absolute top-full left-0 z-40 mt-1.5 w-44 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-lg">
+          {options.map((opt) => {
+            const isSelected = opt.value === maxDepth
+            return (
+              <button
+                key={opt.value ?? 'all'}
+                type="button"
+                onClick={() => {
+                  onChange(opt.value)
+                  setOpen(false)
+                }}
+                className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-surface-muted ${
+                  isSelected ? 'bg-surface-muted/70 font-semibold text-primary' : 'text-text'
+                }`}
+              >
+                <span>{opt.label}</span>
+                {isSelected ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 export function TreePage() {
   const navigate = useNavigate()
@@ -96,13 +161,13 @@ export function TreePage() {
             selectedPerson ? 'lg:pr-[376px]' : ''
           }`}
         >
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface/95 p-1.5 shadow-sm backdrop-blur-xs">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface/95 p-1.5 shadow-sm backdrop-blur-xs sm:flex-nowrap">
             {/* Mode Segmented Toggle */}
-            <div className="grid grid-cols-2 rounded-xl border border-border/80 bg-surface-muted/75 p-0.5">
+            <div className="grid h-8 shrink-0 grid-cols-2 items-center rounded-xl border border-border/80 bg-surface-muted/75 p-0.5">
               <button
                 type="button"
                 onClick={switchToDescendants}
-                className={`h-7 cursor-pointer rounded-lg px-2.5 text-xs font-medium transition-all ${
+                className={`flex h-full cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-medium transition-all ${
                   viewMode === 'descendants'
                     ? 'bg-surface font-semibold text-text shadow-xs'
                     : 'text-text-muted hover:text-text'
@@ -113,7 +178,7 @@ export function TreePage() {
               <button
                 type="button"
                 onClick={() => switchToFocus()}
-                className={`h-7 cursor-pointer rounded-lg px-2.5 text-xs font-medium transition-all ${
+                className={`flex h-full cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-medium transition-all ${
                   viewMode === 'focus'
                     ? 'bg-surface font-semibold text-text shadow-xs'
                     : 'text-text-muted hover:text-text'
@@ -124,9 +189,10 @@ export function TreePage() {
             </div>
 
             {/* Searchable Root / Focus Picker */}
-            <div className="w-44 sm:w-52">
+            <div className="w-44 shrink-0 sm:w-48">
               <PersonPicker
                 compact
+                allowClear={false}
                 prefixLabel={viewMode === 'descendants' ? 'Root:' : 'Focus:'}
                 persons={persons}
                 graph={graph}
@@ -143,25 +209,13 @@ export function TreePage() {
               />
             </div>
 
-            {/* Generation Depth Filter (Descendants mode) */}
+            {/* Custom Styled Generation Depth Menu */}
             {viewMode === 'descendants' && generationsCount > 2 ? (
-              <Select
-                size="sm"
-                aria-label="Visible generations"
-                value={maxDepth === null ? 'all' : String(maxDepth)}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setMaxDepth(val === 'all' ? null : Number(val))
-                }}
-                className="h-8 w-auto min-w-[100px] rounded-xl text-xs"
-              >
-                <option value="all">All {generationsCount} Gens</option>
-                {Array.from({ length: generationsCount - 1 }, (_, i) => i + 2).map((d) => (
-                  <option key={d} value={d}>
-                    {d} Generations
-                  </option>
-                ))}
-              </Select>
+              <DepthSelector
+                generationsCount={generationsCount}
+                maxDepth={maxDepth}
+                onChange={setMaxDepth}
+              />
             ) : null}
 
             {/* Quick Expand / Reset Actions */}
@@ -170,10 +224,10 @@ export function TreePage() {
                 type="button"
                 onClick={expandAllBranches}
                 title="Expand all collapsed branches"
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-primary hover:bg-surface-muted"
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-primary hover:bg-surface-muted"
               >
                 <Expand className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Expand All</span>
+                <span className="hidden md:inline">Expand All</span>
               </button>
             ) : null}
 
@@ -182,10 +236,10 @@ export function TreePage() {
                 type="button"
                 onClick={resetToDefaultRoot}
                 title="Reset to default root ancestor"
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text-muted hover:bg-surface-muted hover:text-text"
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text-muted hover:bg-surface-muted hover:text-text"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Reset</span>
+                <span className="hidden md:inline">Reset</span>
               </button>
             ) : null}
           </div>
