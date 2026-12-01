@@ -14,6 +14,8 @@ export function PersonPicker({
   unknownLabel = 'Unknown parent',
   onCreateNew,
   disabled = false,
+  compact = false,
+  prefixLabel = '',
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -58,17 +60,26 @@ export function PersonPicker({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-surface-muted/40 focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted"
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-surface text-left transition-colors hover:bg-surface-muted/40 focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted ${
+          compact ? 'h-8 px-2.5 text-xs' : 'px-3.5 py-2.5 text-sm'
+        }`}
       >
         {value === '__unknown__' ? (
           <span className="font-medium text-text-muted">{unknownLabel}</span>
         ) : selectedPerson ? (
-          <span className="flex min-w-0 items-center gap-2.5">
-            <Avatar person={selectedPerson} size="sm" />
-            <span className="truncate font-medium text-text">{getFullName(selectedPerson)}</span>
-            <span className="shrink-0 font-mono text-xs text-text-muted">
-              {formatLifespan(selectedPerson)}
-            </span>
+          <span className="flex min-w-0 items-center gap-2">
+            {!compact ? <Avatar person={selectedPerson} size="sm" /> : null}
+            {prefixLabel ? (
+              <span className="shrink-0 text-[11px] font-medium text-text-muted">
+                {prefixLabel}
+              </span>
+            ) : null}
+            <span className="truncate font-semibold text-text">{getFullName(selectedPerson)}</span>
+            {!compact ? (
+              <span className="shrink-0 font-mono text-xs text-text-muted">
+                {formatLifespan(selectedPerson)}
+              </span>
+            ) : null}
           </span>
         ) : (
           <span className="text-text-muted">{placeholder}</span>
@@ -100,7 +111,11 @@ export function PersonPicker({
       </button>
 
       {open ? (
-        <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
+        <div
+          className={`absolute left-0 z-40 mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg ${
+            compact ? 'w-72 sm:w-80' : 'right-0'
+          }`}
+        >
           <div className="border-b border-border p-2.5">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />

@@ -1,10 +1,10 @@
 import { getOtherPartnerId } from '../relations/graph'
 import { computePersonRelatives, getBloodRelationLabel } from '../relations/kinship'
-import { CARD_HEIGHT, CARD_WIDTH } from './householdTree'
+import { CARD_HEIGHT, CARD_WIDTH, getSpouseGap } from './householdTree'
 
 const H_GAP = 40
-const SPOUSE_GAP = 96
-const V_GAP = 84
+const PAIR_GAP = 56
+const V_GAP = 92
 
 function layoutRowCentered(items, y, centerX, gap = H_GAP) {
   if (items.length === 0) return []
@@ -23,12 +23,17 @@ function layoutRowCentered(items, y, centerX, gap = H_GAP) {
   })
 }
 
+function findUnionBetween(graph, idA, idB) {
+  const unions = graph.unionsOf.get(idA) || []
+  return unions.find((u) => u.partner1_id === idB || u.partner2_id === idB) || null
+}
+
 /**
  * Person-centred Focus layout:
- *   Row 0: Grandparents (above parents)
- *   Row 1: Parents
+ *   Row 0: Grandparents (grouped cleanly by parent couple with marriage lines)
+ *   Row 1: Parents (paired with marriage line + midpoint drop)
  *   Row 2: Siblings — Selected Person — Spouse(s) (with marriage lines + cousin pills)
- *   Row 3: Children (grouped below)
+ *   Row 3: Children (grouped below union midpoint or host)
  */
 export function buildFocusTreeLayout(graph, centerPersonId) {
   const centerPerson = graph.personById.get(centerPersonId)
@@ -38,13 +43,13 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
       lines: [],
       unionLines: [],
       cardLocations: new Map(),
-      width: 600,
+      width: 640,
       height: 400,
     }
   }
 
   const rels = computePersonRelatives(graph, centerPersonId)
-  const centerX = 700
+  const centerX = 760
   const cards = []
   const lines = []
   const unionLines = []
@@ -52,7 +57,7 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
   const hasGrandparents = rels.grandparents.length > 0
   const hasParents = rels.parents.length > 0
 
-  let currentY = 48
+  let currentY = 56
   const gpY = hasGrandparents ? currentY : null
   if (hasGrandparents) currentY += CARD_HEIGHT + V_GAP
 
@@ -63,51 +68,6 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
   const childY = rels.childrenByUnion.some((g) => g.children.length > 0)
     ? middleY + CARD_HEIGHT + V_GAP
     : null
-
-  // Grandparents row
-  const gpCards = hasGrandparents
-    ? layoutRowCentered(
-        rels.grandparents.map((p) => ({
-          key: `gp-${p.id}`,
-          person: p,
-          roleTag: 'Grandparent',
-        })),
-        gpY,
-        centerX,
-      )
-    : []
-  cards.push(...gpCards)
-
-  // Parents row
-  const parentCards = hasParents
-    ? layoutRowCentered(
-        rels.parents.map((p) => ({
-          key: `parent-${p.parentId}`,
-          person: p.person,
-          roleTag: p.kind !== 'biological' ? p.kind : 'Parent',
-        })),
-        parentY,
-        centerX,
-      )
-    : []
-  cards.push(...parentCards)
-
-  // Grandparent -> Parent connectors
-  for (const pCard of parentCards) {
-    const gps = graph.parentsOf.get(pCard.person.id) || []
-    for (const gp of gps) {
-      const gpCard = gpCards.find((c) => c.person.id === gp.parentId)
-      if (gpCard) {
-        lines.push({
-          key: `gp-${gpCard.person.id}-${pCard.person.id}`,
-          x1: gpCard.x + CARD_WIDTH / 2,
-          y1: gpCard.y + CARD_HEIGHT,
-          x2: pCard.x + CARD_WIDTH / 2,
-          y2: pCard.y,
-        })
-      }
-    }
-  }
 
   // Middle row: [Siblings] | [Center] — [Spouses]
   const siblingCards = []
@@ -140,7 +100,8 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
   const spouseCards = []
   let rightCursor = centerCard.x + CARD_WIDTH
   for (const sp of rels.spouses) {
-    const gap = sp.bloodRelation ? SPOUSE_GAP + 32 : SPOUSE_GAP
+    const bloodLabel = sp.bloodRelation || getBloodRelationLabel(graph, centerPersonId, sp.spouseId)
+    const gap = getSpouseGap(bloodLabel)
     const x = rightCursor + gap
     const spouseCard = {
       key: `spouse-${sp.spouseId}`,
@@ -154,29 +115,160 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
     spouseCards.push(spouseCard)
     unionLines.push({
       key: `union-${sp.union.id}`,
+      scope: 'center',
+      partner1Id: centerPersonId,
+      partner2Id: sp.spouseId,
       x1: rightCursor,
       x2: x,
       y: middleY + CARD_HEIGHT / 2,
       dotX: rightCursor + gap / 2,
       status: sp.union.status,
-      bloodLabel: sp.bloodRelation || getBloodRelationLabel(graph, centerPersonId, sp.spouseId),
+      bloodLabel,
     })
     rightCursor = x + CARD_WIDTH
   }
 
   cards.push(...siblingCards, centerCard, ...spouseCards)
 
+  // Parents row (ordered father left, mother right, with union rail if paired)
+  const parentCards = hasParents
+    ? layoutRowCentered(
+        rels.parents.map((p) => ({
+          key: `parent-${p.parentId}`,
+          person: p.person,
+          linkKind: p.kind || 'biological',
+          roleTag: p.kind !== 'biological' ? p.kind : 'Parent',
+        })),
+        parentY,
+        centerX,
+        PAIR_GAP,
+      )
+    : []
+  cards.push(...parentCards)
+
+  let parentAnchorX = centerX
+  let parentAnchorY = parentY !== null ? parentY + CARD_HEIGHT : 0
+
+  if (parentCards.length === 2) {
+    const p1 = parentCards[0]
+    const p2 = parentCards[1]
+    const pUnion = findUnionBetween(graph, p1.person.id, p2.person.id)
+    const bloodLabel = getBloodRelationLabel(graph, p1.person.id, p2.person.id)
+    const dotX = (p1.x + CARD_WIDTH + p2.x) / 2
+    const railY = parentY + CARD_HEIGHT / 2
+    unionLines.push({
+      key: `parent-union-${pUnion?.id || `${p1.person.id}-${p2.person.id}`}`,
+      scope: 'parents',
+      partner1Id: p1.person.id,
+      partner2Id: p2.person.id,
+      x1: p1.x + CARD_WIDTH,
+      x2: p2.x,
+      y: railY,
+      dotX,
+      status: pUnion?.status || 'married',
+      bloodLabel,
+    })
+    parentAnchorX = dotX
+    parentAnchorY = railY
+  } else if (parentCards.length === 1) {
+    parentAnchorX = parentCards[0].x + CARD_WIDTH / 2
+    parentAnchorY = parentY + CARD_HEIGHT
+  }
+
+  // Grandparents row: ordered cleanly above each parent so lines never cross
+  if (hasGrandparents && parentCards.length > 0) {
+    const gpSlots = []
+    const seenGpIds = new Set()
+    const gpPairSpecs = []
+
+    for (const pCard of parentCards) {
+      const parentGps = (graph.parentsOf.get(pCard.person.id) || []).filter(
+        (gp) => !seenGpIds.has(gp.parentId),
+      )
+      const pairItems = []
+      for (const gp of parentGps) {
+        seenGpIds.add(gp.parentId)
+        pairItems.push({
+          key: `gp-${gp.parentId}`,
+          person: gp.person,
+          roleTag: 'Grandparent',
+          childParentCard: pCard,
+          linkKind: gp.kind || 'biological',
+        })
+      }
+      if (pairItems.length > 0) {
+        gpPairSpecs.push({ parentCard: pCard, items: pairItems })
+        gpSlots.push(...pairItems)
+      }
+    }
+
+    const gpCards = layoutRowCentered(gpSlots, gpY, centerX, H_GAP)
+    cards.push(...gpCards)
+
+    for (const spec of gpPairSpecs) {
+      const placedPair = spec.items
+        .map((item) => gpCards.find((c) => c.key === item.key))
+        .filter(Boolean)
+
+      if (placedPair.length === 2) {
+        const g1 = placedPair[0]
+        const g2 = placedPair[1]
+        const gpUnion = findUnionBetween(graph, g1.person.id, g2.person.id)
+        const dotX = (g1.x + CARD_WIDTH + g2.x) / 2
+        const railY = gpY + CARD_HEIGHT / 2
+        unionLines.push({
+          key: `gp-union-${gpUnion?.id || `${g1.person.id}-${g2.person.id}`}`,
+          scope: 'grandparents',
+          partner1Id: g1.person.id,
+          partner2Id: g2.person.id,
+          x1: g1.x + CARD_WIDTH,
+          x2: g2.x,
+          y: railY,
+          dotX,
+          status: gpUnion?.status || 'married',
+          bloodLabel: getBloodRelationLabel(graph, g1.person.id, g2.person.id),
+        })
+        lines.push({
+          key: `gp-couple-to-${spec.parentCard.person.id}`,
+          fromId: g1.person.id,
+          fromPartnerId: g2.person.id,
+          toId: spec.parentCard.person.id,
+          kind: spec.items[0].linkKind || 'biological',
+          x1: dotX,
+          y1: railY,
+          x2: spec.parentCard.x + CARD_WIDTH / 2,
+          y2: parentY,
+        })
+      } else if (placedPair.length === 1) {
+        lines.push({
+          key: `gp-${placedPair[0].person.id}-${spec.parentCard.person.id}`,
+          fromId: placedPair[0].person.id,
+          toId: spec.parentCard.person.id,
+          kind: spec.items[0].linkKind || 'biological',
+          x1: placedPair[0].x + CARD_WIDTH / 2,
+          y1: gpY + CARD_HEIGHT,
+          x2: spec.parentCard.x + CARD_WIDTH / 2,
+          y2: parentY,
+        })
+      }
+    }
+  }
+
   // Parent -> Center & Siblings connectors
   if (parentCards.length > 0) {
-    const midParentX =
-      parentCards.reduce((acc, c) => acc + c.x + CARD_WIDTH / 2, 0) / parentCards.length
-    const midParentY = parentY + CARD_HEIGHT
     const middleRowFocusTargets = [...siblingCards, centerCard]
+    const primaryParentKind =
+      rels.parents.find((p) => p.kind !== 'biological')?.kind || 'biological'
+
     for (const target of middleRowFocusTargets) {
       lines.push({
         key: `p-to-${target.person.id}`,
-        x1: midParentX,
-        y1: midParentY,
+        fromId: parentCards[0].person.id,
+        fromPartnerId: parentCards[1]?.person.id || null,
+        toId: target.person.id,
+        kind: target.person.id === centerPersonId ? primaryParentKind : 'biological',
+        x1: parentAnchorX,
+        y1: parentAnchorY,
         x2: target.x + CARD_WIDTH / 2,
         y2: middleY,
       })
@@ -188,15 +280,17 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
     const allChildren = (graph.childrenOf.get(centerPersonId) || []).map((c) => ({
       key: `child-${c.childId}`,
       person: c.person,
+      linkKind: c.kind || 'biological',
       roleTag: c.kind !== 'biological' ? c.kind : 'Child',
     }))
-    const childrenCenterX = spouseCards.length === 1 ? unionLines[0].dotX : centerX
+    const centerUnions = unionLines.filter((u) => u.scope === 'center')
+    const childrenCenterX = centerUnions.length === 1 ? centerUnions[0].dotX : centerX
     const childCards = layoutRowCentered(allChildren, childY, childrenCenterX)
     cards.push(...childCards)
 
     for (const cCard of childCards) {
       const childParents = graph.parentsOf.get(cCard.person.id) || []
-      const matchedUnionLine = unionLines.find((uLine) => {
+      const matchedUnionLine = centerUnions.find((uLine) => {
         const union = (graph.unionsOf.get(centerPersonId) || []).find(
           (u) => `union-${u.id}` === uLine.key,
         )
@@ -206,6 +300,10 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
       })
       lines.push({
         key: `c-${cCard.person.id}`,
+        fromId: centerPersonId,
+        fromPartnerId: matchedUnionLine?.partner2Id || null,
+        toId: cCard.person.id,
+        kind: cCard.linkKind || 'biological',
         x1: matchedUnionLine ? matchedUnionLine.dotX : centerCard.x + CARD_WIDTH / 2,
         y1: matchedUnionLine ? matchedUnionLine.y : centerCard.y + CARD_HEIGHT,
         x2: cCard.x + CARD_WIDTH / 2,
@@ -224,7 +322,7 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
     maxY = Math.max(maxY, c.y + CARD_HEIGHT)
   }
 
-  const shiftX = 64 - minX
+  const shiftX = 72 - minX
   const shiftedCards = cards.map((c) => ({ ...c, x: c.x + shiftX }))
   const cardLocations = new Map()
   for (const c of shiftedCards) {
@@ -244,7 +342,7 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
       dotX: u.dotX + shiftX,
     })),
     cardLocations,
-    width: Math.max(600, maxX - minX + 128),
-    height: Math.max(360, maxY + 64),
+    width: Math.max(640, maxX - minX + 144),
+    height: Math.max(380, maxY + 64),
   }
 }

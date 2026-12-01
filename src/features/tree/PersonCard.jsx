@@ -1,86 +1,197 @@
-import { Link2 } from 'lucide-react'
+import { Crosshair, ExternalLink, Link2, Plus } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
-import { Badge } from '../../components/ui/Badge'
 import { formatLifespan, getFullName } from '../../lib/format'
 
 export function PersonCard({
   card,
   selected = false,
   highlighted = false,
+  dimmed = false,
+  zoomTier = 'standard',
+  generation,
+  canEdit = false,
   onSelect,
+  onDoubleClick,
+  onHoverChange,
+  onFocusPerson,
+  onOpenProfile,
+  onQuickAdd,
 }) {
-  const { person, isLinkedDuplicate, canonicalLabel, roleTag, isCenter } = card
+  const { person, isLinkedDuplicate, canonicalLabel, roleTag, isCenter, lineageKind } = card
   const isFemale = person.gender === 'female'
+  const isDeceased = !person.is_living
+  const genNumber = card.generation || generation
+
+  const borderClasses = isLinkedDuplicate
+    ? 'border-[1.5px] border-dashed border-primary/55 bg-surface-duplicate hover:border-primary'
+    : selected || isCenter
+      ? 'border-2 border-primary bg-surface ring-4 ring-primary/15'
+      : highlighted
+        ? 'border-2 border-accent bg-surface ring-4 ring-accent/20'
+        : isDeceased
+          ? 'border border-border bg-surface-deceased hover:border-primary/45'
+          : 'border border-border bg-surface hover:border-primary/45'
+
+  const locationOrRole = isLinkedDuplicate
+    ? null
+    : roleTag && roleTag !== 'Parent' && roleTag !== 'Child' && roleTag !== 'married'
+      ? roleTag
+      : person.current_city || person.birth_place || null
+
+  const detailedSubline =
+    person.nickname && person.occupation
+      ? `"${person.nickname}" · ${person.occupation}`
+      : person.nickname
+        ? `"${person.nickname}"`
+        : person.occupation || null
+
+  const ariaParts = [
+    getFullName(person),
+    formatLifespan(person),
+    isDeceased ? 'Deceased' : 'Living',
+    isLinkedDuplicate && canonicalLabel ? canonicalLabel : null,
+  ].filter(Boolean)
 
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation()
-        onSelect?.(card)
-      }}
+    <div
       style={{
         left: `${card.x}px`,
         top: `${card.y}px`,
         width: `${card.width}px`,
         height: `${card.height}px`,
-        boxShadow: 'var(--shadow-card)',
       }}
-      className={`group absolute flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl bg-surface pr-3 pl-4 text-left transition-all focus:outline-none ${
-        isLinkedDuplicate
-          ? 'border border-dashed border-primary/55'
-          : selected || isCenter
-            ? 'border border-primary ring-2 ring-primary/20'
-            : highlighted
-              ? 'border border-accent ring-2 ring-accent/25'
-              : 'border border-border hover:border-primary/45'
-      }`}
+      onMouseEnter={() => onHoverChange?.(person.id)}
+      onMouseLeave={() => onHoverChange?.('')}
+      className={`group absolute transition-opacity duration-150 ${dimmed ? 'opacity-40' : 'opacity-100'}`}
     >
-      {/* 3px gender accent left bar */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 left-0 z-10 w-[3px]"
-        style={{ backgroundColor: isFemale ? 'var(--female-bar)' : 'var(--primary)' }}
-      />
+      <button
+        type="button"
+        aria-label={ariaParts.join(', ')}
+        onClick={(e) => {
+          e.stopPropagation()
+          onSelect?.(card)
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          onDoubleClick?.(card)
+        }}
+        style={{
+          boxShadow: selected || isCenter ? 'var(--shadow-card-hover)' : 'var(--shadow-card)',
+        }}
+        className={`relative flex h-full w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl pr-3 pl-4 text-left transition-all duration-150 group-hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${borderClasses}`}
+      >
+        {/* 4px gender left bar */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 z-10 w-1"
+          style={{ backgroundColor: isFemale ? 'var(--female-bar)' : 'var(--male-bar)' }}
+        />
 
-      <Avatar person={person} size="sm" />
+        <Avatar
+          person={person}
+          size={zoomTier === 'compact' ? 'md' : 'sm'}
+          showStatusDot
+        />
 
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-1">
-          <span
-            className={`truncate text-sm font-semibold ${
-              person.is_living ? 'text-text' : 'text-text-muted'
-            }`}
-          >
-            {getFullName(person)}
-          </span>
-          {isLinkedDuplicate ? (
-            <Link2
-              className="h-3.5 w-3.5 shrink-0 text-primary"
-              aria-label="Linked duplicate card"
-            />
-          ) : null}
-        </div>
-
-        <div className="mt-0.5 flex items-center gap-1.5">
-          <span className="truncate font-mono text-xs text-text-muted">
-            {formatLifespan(person)}
-          </span>
-          {!person.is_living ? (
-            <Badge tone="deceased" className="px-1.5 py-0 text-[10px]">
-              Deceased
-            </Badge>
-          ) : roleTag && roleTag !== 'Parent' && roleTag !== 'Child' && roleTag !== 'married' ? (
-            <span className="truncate text-[10px] font-medium capitalize text-text-muted">
-              · {roleTag}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span
+              className={`truncate ${
+                zoomTier === 'compact' ? 'text-[14px] font-bold' : 'text-[13.5px] font-semibold'
+              } ${isDeceased ? 'text-text-muted' : 'text-text'}`}
+            >
+              {getFullName(person)}
             </span>
+
+            {isLinkedDuplicate ? (
+              <Link2
+                className="h-3.5 w-3.5 shrink-0 text-primary"
+                aria-label="Linked duplicate card"
+              />
+            ) : isCenter ? (
+              <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white">
+                Focus
+              </span>
+            ) : genNumber && zoomTier !== 'compact' ? (
+              <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-text-muted">
+                G{genNumber}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span className="truncate font-mono text-[11.5px] text-text-muted">
+              {formatLifespan(person)}
+            </span>
+
+            {zoomTier !== 'compact' && locationOrRole ? (
+              <span className="truncate text-[11px] capitalize text-text-muted/90">
+                · {locationOrRole}
+              </span>
+            ) : null}
+          </div>
+
+          {isLinkedDuplicate && canonicalLabel ? (
+            <div className="mt-0.5 truncate text-[10.5px] font-medium text-accent">
+              {canonicalLabel} ↗
+            </div>
+          ) : lineageKind && lineageKind !== 'biological' && zoomTier !== 'compact' ? (
+            <div className="mt-0.5 inline-flex items-center rounded bg-warning/12 px-1.5 py-0 text-[10px] font-medium capitalize text-warning">
+              {lineageKind}
+            </div>
+          ) : zoomTier === 'detailed' && detailedSubline ? (
+            <div className="mt-0.5 truncate text-[10.5px] text-text-muted/90">
+              {detailedSubline}
+            </div>
           ) : null}
         </div>
+      </button>
 
-        {isLinkedDuplicate && canonicalLabel ? (
-          <div className="truncate text-[10px] font-medium text-accent">{canonicalLabel}</div>
+      {/* Hover quick-action pill (sibling to main button for clean HTML semantics) */}
+      <div className="pointer-events-none absolute -top-3 right-2 z-20 flex items-center gap-0.5 rounded-full border border-border bg-surface/95 p-0.5 opacity-0 shadow-sm backdrop-blur-xs transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+        {!isCenter ? (
+          <button
+            type="button"
+            title={`Focus tree on ${person.first_name}`}
+            aria-label={`Focus tree on ${getFullName(person)}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onFocusPerson?.(person.id)
+            }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+          >
+            <Crosshair className="h-3 w-3" />
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          title={`Open ${person.first_name}'s profile`}
+          aria-label={`Open ${getFullName(person)}'s profile`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onOpenProfile?.(person.id)
+          }}
+          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+        >
+          <ExternalLink className="h-3 w-3" />
+        </button>
+
+        {canEdit ? (
+          <button
+            type="button"
+            title={`Add relative for ${person.first_name}`}
+            aria-label={`Add relative for ${getFullName(person)}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onQuickAdd?.(person.id)
+            }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
         ) : null}
       </div>
-    </button>
+    </div>
   )
 }

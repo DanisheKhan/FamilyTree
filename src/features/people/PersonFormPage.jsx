@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { AlertTriangle, ArrowLeft, Save, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronDown, Save, Trash2 } from 'lucide-react'
+import { PersonPicker } from '../../components/PersonPicker'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Field, Input, Select, Textarea } from '../../components/ui/FormFields'
@@ -11,6 +12,8 @@ import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
 import { getFullName, getYearFromDate } from '../../lib/format'
 import { useSession } from '../auth/useSession'
+import { useLinkMutations } from '../links/useLinkMutations'
+import { useUnionMutations } from '../unions/useUnionMutations'
 import { useFamilyData } from './useFamilyData'
 import {
   extractInputValueByPrecision,
@@ -77,6 +80,8 @@ export function PersonFormPage() {
   const { isAdmin } = useSession()
   const { persons, graph, isLoading } = useFamilyData()
   const { createPerson, updatePerson, deletePerson } = usePersonMutations()
+  const { addParentChildLink } = useLinkMutations()
+  const { createUnion } = useUnionMutations()
   const { toast } = useToast()
 
   const existingPerson = isEditing ? graph.personById.get(id) : null
@@ -84,6 +89,12 @@ export function PersonFormPage() {
   const [duplicateMatches, setDuplicateMatches] = useState([])
   const [pendingPayload, setPendingPayload] = useState(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [connectOpen, setConnectOpen] = useState(false)
+  const [parent1Id, setParent1Id] = useState('')
+  const [parent2Id, setParent2Id] = useState('')
+  const [parentKind, setParentKind] = useState('biological')
+  const [spouseId, setSpouseId] = useState('')
+  const [unionStatus, setUnionStatus] = useState('married')
 
   const {
     register,
@@ -192,6 +203,21 @@ export function PersonFormPage() {
         navigate(`/people/${updated.id}`)
       } else {
         const created = await createPerson.mutateAsync(payload)
+        const parentIds = [parent1Id, parent2Id].filter((pid, idx, arr) => pid && arr.indexOf(pid) === idx)
+        for (const pid of parentIds) {
+          await addParentChildLink.mutateAsync({
+            child_id: created.id,
+            parent_id: pid,
+            kind: parentKind,
+          })
+        }
+        if (spouseId && !parentIds.includes(spouseId)) {
+          await createUnion.mutateAsync({
+            partner1_id: created.id,
+            partner2_id: spouseId,
+            status: unionStatus,
+          })
+        }
         toast({ title: 'Person added', description: getFullName(created) })
         navigate(`/people/${created.id}`)
       }
@@ -403,6 +429,82 @@ export function PersonFormPage() {
               {...register('notes')}
             />
           </Field>
+
+          {!isEditing ? (
+            <div className="rounded-2xl border border-border bg-surface-muted/35 p-4">
+              <button
+                type="button"
+                onClick={() => setConnectOpen((prev) => !prev)}
+                className="flex w-full cursor-pointer items-center justify-between text-left"
+              >
+                <div>
+                  <p className="eyebrow">OPTIONAL FAMILY LINKS</p>
+                  <p className="mt-0.5 text-sm font-medium text-text">
+                    Connect parents or spouse right away
+                  </p>
+                </div>
+                <ChevronDown
+                  className={`h-4 w-4 text-text-muted transition-transform ${connectOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {connectOpen ? (
+                <div className="mt-4 grid grid-cols-1 gap-4 border-t border-border pt-4 md:grid-cols-2">
+                  <Field label="Parent 1">
+                    <PersonPicker
+                      persons={persons}
+                      graph={graph}
+                      value={parent1Id}
+                      onChange={setParent1Id}
+                      excludeIds={[parent2Id, spouseId].filter(Boolean)}
+                      placeholder="Select first parent (optional)..."
+                    />
+                  </Field>
+
+                  <Field label="Parent 2">
+                    <PersonPicker
+                      persons={persons}
+                      graph={graph}
+                      value={parent2Id}
+                      onChange={setParent2Id}
+                      excludeIds={[parent1Id, spouseId].filter(Boolean)}
+                      placeholder="Select second parent (optional)..."
+                    />
+                  </Field>
+
+                  <Field label="Parent relationship kind">
+                    <Select value={parentKind} onChange={(e) => setParentKind(e.target.value)}>
+                      <option value="biological">Biological</option>
+                      <option value="adopted">Adopted</option>
+                      <option value="step">Step</option>
+                      <option value="foster">Foster</option>
+                    </Select>
+                  </Field>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field label="Spouse (optional)">
+                      <PersonPicker
+                        persons={persons}
+                        graph={graph}
+                        value={spouseId}
+                        onChange={setSpouseId}
+                        excludeIds={[parent1Id, parent2Id].filter(Boolean)}
+                        placeholder="Select spouse..."
+                      />
+                    </Field>
+                    <Field label="Marriage status">
+                      <Select value={unionStatus} onChange={(e) => setUnionStatus(e.target.value)}>
+                        <option value="married">Married</option>
+                        <option value="widowed">Widowed</option>
+                        <option value="divorced">Divorced</option>
+                        <option value="separated">Separated</option>
+                      </Select>
+                    </Field>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {softWarning ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">

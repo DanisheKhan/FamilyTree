@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildFamilyGraph } from '../relations/graph'
-import { buildDescendantsTreeLayout, selectUnionHost } from './householdTree'
+import { buildDescendantsTreeLayout, getSpouseGap, selectUnionHost } from './householdTree'
 import { buildFocusTreeLayout } from './focusLayout'
 
 function makeGraph() {
@@ -111,5 +111,31 @@ describe('household tree layout', () => {
     const avgChildCenterX =
       children.reduce((sum, c) => sum + c.x + c.width / 2, 0) / children.length
     expect(Math.abs(avgChildCenterX - unionDotX)).toBeLessThan(1)
+  })
+
+  it('allocates wide spouse clearance for cousin pills and supports branch collapse', () => {
+    expect(getSpouseGap('Double first cousins')).toBeGreaterThanOrEqual(180)
+
+    const full = buildDescendantsTreeLayout(graph, 'abdul')
+    expect(full.cards.some((c) => c.person.id === 'zoya')).toBe(true)
+
+    const collapsed = buildDescendantsTreeLayout(graph, 'abdul', {
+      collapsedIds: new Set(['yusuf']),
+    })
+    expect(collapsed.cards.some((c) => c.person.id === 'zoya')).toBe(false)
+    const yusufNode = collapsed.nodes.find((n) => n.id === 'yusuf')
+    expect(yusufNode?.isCollapsed).toBe(true)
+    expect(yusufNode?.hiddenDescendantsCount).toBe(3)
+  })
+
+  it('draws parent and grandparent union rails in Focus layout without overlapping cards', () => {
+    const focus = buildFocusTreeLayout(graph, 'zoya')
+    expect(focus.unionLines.some((u) => u.scope === 'parents')).toBe(true)
+    expect(focus.unionLines.some((u) => u.scope === 'grandparents')).toBe(true)
+    for (let i = 0; i < focus.cards.length; i += 1) {
+      for (let j = i + 1; j < focus.cards.length; j += 1) {
+        expect(boxesOverlap(focus.cards[i], focus.cards[j])).toBe(false)
+      }
+    }
   })
 })

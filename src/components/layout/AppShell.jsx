@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  ArrowLeftRight,
   ChevronDown,
+  Crosshair,
   Download,
   ExternalLink,
   GitFork,
@@ -16,166 +18,68 @@ import {
 } from 'lucide-react'
 import { useSession } from '../../features/auth/useSession'
 import { useFamilyData } from '../../features/people/useFamilyData'
-import { TreeSidebarPanel } from '../../features/tree/TreeSidebarPanel'
+import { RelationFinderModal } from '../../features/tree/RelationFinderModal'
 import { useTreeView } from '../../features/tree/treeSidebarContext'
 import { formatLifespan, getFullName, getInitials } from '../../lib/format'
 import { Avatar } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'
 
-function SegmentedNavTab({ to, icon: Icon, label, end = false, onNavigate }) {
+function TopNavTab({ to, icon: Icon, label, end = false, onClick }) {
   return (
     <NavLink
       to={to}
       end={end}
-      onClick={onNavigate}
+      onClick={onClick}
       className={({ isActive }) =>
-        `flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs transition-all ${
+        `inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-all ${
           isActive
             ? 'border border-border bg-surface font-semibold text-text shadow-xs'
-            : 'border border-transparent font-medium text-text-muted hover:text-text'
+            : 'border border-transparent text-text-muted hover:text-text'
         }`
       }
     >
       {({ isActive }) => (
         <>
           <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-primary' : ''}`} />
-          <span className="truncate">{label}</span>
+          <span>{label}</span>
         </>
       )}
     </NavLink>
   )
 }
 
-function CompactNavRow({ to, icon: Icon, label, onNavigate, centered = false }) {
-  return (
-    <NavLink
-      to={to}
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        `flex h-8 items-center ${centered ? 'justify-center' : ''} gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors ${
-          isActive
-            ? 'border-primary/30 bg-surface-muted text-primary'
-            : 'border-border bg-surface text-text hover:bg-surface-muted/70'
-        }`
-      }
-    >
-      <Icon className="h-3.5 w-3.5 shrink-0" />
-      <span className="truncate">{label}</span>
-    </NavLink>
-  )
-}
-
-function SidebarContent({
-  canEdit,
-  isAdmin,
-  user,
-  profile,
-  role,
-  isTreePage,
-  onNavigate,
-}) {
-  const displayName =
-    profile?.display_name || user?.email || (user ? 'Family Member' : 'Public Guest')
-
-  const roleLabel =
-    role === 'admin'
-      ? 'Admin'
-      : role === 'editor'
-        ? 'Editor'
-        : role === 'viewer'
-          ? 'Viewer'
-          : 'Read-only'
-
-  return (
-    <div className="flex h-full flex-col bg-surface">
-      {/* Brand Bar */}
-      <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
-        <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-xs font-bold tracking-tight text-white">
-            KF
-          </div>
-          <div className="min-w-0 leading-tight">
-            <div className="truncate text-sm font-semibold text-text">Khan Family</div>
-            <div className="eyebrow text-[10px]">FAMILY ARCHIVE</div>
-          </div>
-        </Link>
-      </div>
-
-      {/* Redesigned Compact Nav Bar */}
-      <nav aria-label="Primary navigation" className="shrink-0 space-y-2 border-b border-border px-3 py-2.5">
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-surface-muted/70 p-1">
-          <SegmentedNavTab to="/" icon={GitFork} label="Family Tree" end onNavigate={onNavigate} />
-          <SegmentedNavTab to="/people" icon={Users} label="People" onNavigate={onNavigate} />
-        </div>
-
-        {canEdit ? (
-          <CompactNavRow
-            to="/people/new"
-            icon={UserPlus}
-            label="Add Person"
-            centered
-            onNavigate={onNavigate}
-          />
-        ) : null}
-
-        {isAdmin ? (
-          <div className="pt-0.5">
-            <p className="eyebrow px-1 pb-1 text-[10px]">ADMIN</p>
-            <div className="grid grid-cols-2 gap-1.5">
-              <CompactNavRow
-                to="/admin/members"
-                icon={Shield}
-                label="Members & Roles"
-                onNavigate={onNavigate}
-              />
-              <CompactNavRow
-                to="/admin/export"
-                icon={Download}
-                label="Export Data"
-                onNavigate={onNavigate}
-              />
-            </div>
-          </div>
-        ) : null}
-      </nav>
-
-      {/* Workspace Context & Selected Person Inspector */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
-        {isTreePage ? <TreeSidebarPanel onActionNavigate={onNavigate} /> : null}
-      </div>
-
-      {/* Compact User Footer */}
-      <div className="shrink-0 border-t border-border px-4 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="truncate text-xs font-semibold text-text">{displayName}</div>
-            <div className="truncate text-[11px] text-text-muted">
-              {user ? user.email : 'Viewing public archive'}
-            </div>
-          </div>
-          <Badge tone={role === 'admin' ? 'primary' : role === 'editor' ? 'living' : 'neutral'}>
-            {roleLabel}
-          </Badge>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function AppShell() {
   const { user, profile, role, canEdit, isAdmin, signOut } = useSession()
-  const { persons } = useFamilyData()
-  const { handleJumpSearch } = useTreeView()
+  const { persons, graph } = useFamilyData()
+  const {
+    unions,
+    livingCount,
+    marriedCouplesCount,
+    generationsCount,
+    citiesCount,
+    generationByPersonId,
+    relationFinderState,
+    openRelationFinder,
+    closeRelationFinder,
+    handleJumpSearch,
+  } = useTreeView()
+
   const navigate = useNavigate()
   const location = useLocation()
   const isTreePage = location.pathname === '/'
 
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [activeResultIndex, setActiveResultIndex] = useState(0)
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
 
+  const searchInputRef = useRef(null)
   const searchBoxRef = useRef(null)
+  const adminMenuRef = useRef(null)
+  const statsRef = useRef(null)
   const userMenuRef = useRef(null)
 
   useEffect(() => {
@@ -183,12 +87,37 @@ export function AppShell() {
       if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
         setSearchOpen(false)
       }
+      if (adminMenuRef.current && !adminMenuRef.current.contains(e.target)) {
+        setAdminMenuOpen(false)
+      }
+      if (statsRef.current && !statsRef.current.contains(e.target)) {
+        setStatsOpen(false)
+      }
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', handleOutside)
     return () => document.removeEventListener('mousedown', handleOutside)
+  }, [])
+
+  // Global keyboard shortcut: "/" or Ctrl/Cmd+K focuses search
+  useEffect(() => {
+    const handleGlobalKey = (e) => {
+      const tag = e.target?.tagName?.toLowerCase()
+      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        setSearchOpen(true)
+      } else if (!isTyping && e.key === '/') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKey)
+    return () => window.removeEventListener('keydown', handleGlobalKey)
   }, [])
 
   const searchResults = useMemo(() => {
@@ -199,14 +128,18 @@ export function AppShell() {
         const full = getFullName(person).toLowerCase()
         const nick = (person.nickname || '').toLowerCase()
         const city = (person.current_city || '').toLowerCase()
-        return full.includes(q) || nick.includes(q) || city.includes(q)
+        const birthPlace = (person.birth_place || '').toLowerCase()
+        return full.includes(q) || nick.includes(q) || city.includes(q) || birthPlace.includes(q)
       })
       .slice(0, 8)
   }, [persons, searchQuery])
 
+  const safeActiveIndex = searchResults.length > 0 ? Math.min(activeResultIndex, searchResults.length - 1) : 0
+
   const handleSelectPerson = (personId) => {
     setSearchQuery('')
     setSearchOpen(false)
+    setActiveResultIndex(0)
     if (isTreePage) {
       handleJumpSearch(personId)
     } else {
@@ -225,7 +158,11 @@ export function AppShell() {
     e.stopPropagation()
     setSearchQuery('')
     setSearchOpen(false)
-    navigate(`/?focus=${personId}`)
+    if (isTreePage) {
+      handleJumpSearch(personId)
+    } else {
+      navigate(`/?focus=${personId}`)
+    }
   }
 
   const handleSignOut = async () => {
@@ -235,183 +172,323 @@ export function AppShell() {
   }
 
   const initials = getInitials(profile?.display_name || user?.email || 'KF')
+  const deceasedCount = Math.max(0, persons.length - livingCount)
+  const roleLabel =
+    role === 'admin' ? 'Admin' : role === 'editor' ? 'Editor' : role === 'viewer' ? 'Viewer' : 'Guest'
 
   return (
-    <div className="min-h-screen bg-bg text-text">
-      {/* Desktop fixed sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[320px] border-r border-border bg-surface lg:block">
-        <SidebarContent
-          canEdit={canEdit}
-          isAdmin={isAdmin}
-          user={user}
-          profile={profile}
-          role={role}
-          isTreePage={isTreePage}
-        />
-      </aside>
+    <div className="flex min-h-screen flex-col bg-bg text-text lg:h-screen lg:overflow-hidden">
+      {/* Unified 56px Top Navigation Bar */}
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface/95 px-3 backdrop-blur-xs lg:px-5">
+        {/* Left: Brand + Primary Segmented Tabs */}
+        <div className="flex min-w-0 items-center gap-2.5 lg:gap-4">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-text hover:bg-surface-muted lg:hidden"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
 
-      {/* Mobile slide-in sidebar drawer */}
-      {mobileNavOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="fixed inset-0 bg-text/30"
-            onClick={() => setMobileNavOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 h-full w-80 max-w-[85vw] border-r border-border bg-surface shadow-lg">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(false)}
-              aria-label="Close navigation menu"
-              className="absolute top-3.5 right-3.5 rounded-lg p-1.5 text-text-muted hover:bg-surface-muted hover:text-text"
+          <Link to="/" className="flex shrink-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-xs font-bold tracking-tight text-white shadow-xs">
+              KF
+            </div>
+            <div className="hidden min-w-0 leading-tight sm:block">
+              <div className="truncate text-sm font-semibold text-text">Khan Family</div>
+              <div className="eyebrow text-[9.5px]">FAMILY ARCHIVE</div>
+            </div>
+          </Link>
+
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center gap-1 rounded-xl border border-border/80 bg-surface-muted/75 p-0.5 lg:flex"
+          >
+            <TopNavTab to="/" icon={GitFork} label="Family Tree" end />
+            <TopNavTab to="/people" icon={Users} label="People" />
+          </nav>
+
+          {canEdit ? (
+            <Link
+              to="/people/new"
+              className="hidden h-8 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-medium text-white transition-colors hover:bg-primary-hover xl:inline-flex"
             >
-              <X className="h-4 w-4" />
-            </button>
-            <SidebarContent
-              canEdit={canEdit}
-              isAdmin={isAdmin}
-              user={user}
-              profile={profile}
-              role={role}
-              isTreePage={isTreePage}
-              onNavigate={() => setMobileNavOpen(false)}
-            />
-          </aside>
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Add Person</span>
+            </Link>
+          ) : null}
         </div>
-      ) : null}
 
-      <div
-        className={
-          isTreePage
-            ? 'flex min-h-screen flex-col lg:h-screen lg:overflow-hidden lg:pl-[320px]'
-            : 'flex min-h-screen flex-col lg:pl-[320px]'
-        }
-      >
-        {/* Slim Unified Topbar */}
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:px-5">
-          <div className="flex flex-1 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open navigation menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-text hover:bg-surface-muted lg:hidden"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
+        {/* Center: Unified Global Search */}
+        <div ref={searchBoxRef} className="relative flex-1 max-w-md">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onFocus={() => setSearchOpen(true)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setActiveResultIndex(0)
+              setSearchOpen(true)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setSearchOpen(false)
+                searchInputRef.current?.blur()
+              } else if (e.key === 'ArrowDown' && searchResults.length > 0) {
+                e.preventDefault()
+                setActiveResultIndex((idx) => (idx + 1) % searchResults.length)
+              } else if (e.key === 'ArrowUp' && searchResults.length > 0) {
+                e.preventDefault()
+                setActiveResultIndex((idx) => (idx - 1 + searchResults.length) % searchResults.length)
+              } else if (e.key === 'Enter' && searchResults.length > 0) {
+                e.preventDefault()
+                handleSelectPerson(searchResults[safeActiveIndex].id)
+              }
+            }}
+            placeholder={
+              isTreePage
+                ? 'Search member to locate on tree...'
+                : 'Search member by name, nickname, or city...'
+            }
+            aria-label="Search family members"
+            className="h-9 w-full rounded-xl border border-border bg-surface-muted/60 py-1.5 pr-12 pl-9 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none"
+          />
+          <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-muted sm:inline-block">
+            /
+          </kbd>
 
-            <div ref={searchBoxRef} className="relative w-full max-w-md">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
-              <input
-                type="search"
-                value={searchQuery}
-                onFocus={() => setSearchOpen(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value)
-                  setSearchOpen(true)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && searchResults.length > 0) {
-                    e.preventDefault()
-                    handleSelectPerson(searchResults[0].id)
-                  }
-                }}
-                placeholder={
-                  isTreePage
-                    ? 'Search person to locate on tree...'
-                    : 'Search person by name, nickname, or city...'
-                }
-                aria-label="Search family members"
-                className="h-9 w-full rounded-xl border border-border bg-surface-muted/60 py-1.5 pr-3 pl-9 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none"
-              />
-
-              {searchOpen && searchQuery.trim() ? (
-                <div className="absolute right-0 left-0 z-30 mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface shadow-md">
-                  {searchResults.length === 0 ? (
-                    <div className="px-4 py-3 text-sm text-text-muted">
-                      No matching family member found.
-                    </div>
-                  ) : (
-                    <ul className="divide-y divide-border">
-                      {searchResults.map((person) => (
-                        <li key={person.id}>
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => handleSelectPerson(person.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault()
-                                handleSelectPerson(person.id)
-                              }
-                            }}
-                            className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-surface-muted"
-                          >
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <Avatar person={person} size="sm" />
-                              <div className="min-w-0">
-                                <div className="truncate text-sm font-medium text-text">
+          {searchOpen && searchQuery.trim() ? (
+            <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
+              {searchResults.length === 0 ? (
+                <div className="px-4 py-3 text-sm text-text-muted">
+                  No matching family member found.
+                </div>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {searchResults.map((person, index) => {
+                    const gen = generationByPersonId.get(person.id)
+                    const isActive = index === safeActiveIndex
+                    return (
+                      <li key={person.id}>
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onMouseEnter={() => setActiveResultIndex(index)}
+                          onClick={() => handleSelectPerson(person.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              handleSelectPerson(person.id)
+                            }
+                          }}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors ${
+                            isActive ? 'bg-surface-muted' : 'hover:bg-surface-muted/70'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <Avatar person={person} size="sm" showStatusDot />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-sm font-medium text-text">
                                   {getFullName(person)}
-                                </div>
-                                <div className="truncate text-xs text-text-muted">
-                                  {person.current_city || person.birth_place || 'Khan Family'}
-                                </div>
+                                </span>
+                                {gen ? (
+                                  <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+                                    G{gen}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="truncate text-xs text-text-muted">
+                                {person.nickname ? `"${person.nickname}" · ` : ''}
+                                {person.current_city || person.birth_place || 'Khan Family'}
                               </div>
                             </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <span className="font-mono text-xs text-text-muted">
-                                {formatLifespan(person)}
-                              </span>
-                              {isTreePage ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleOpenProfile(e, person.id)}
-                                  title="Open full profile"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-text-muted hover:text-primary"
-                                >
-                                  <ExternalLink className="h-3 w-3" />
-                                  <span>Profile</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleLocateInTree(e, person.id)}
-                                  title="Locate in tree"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-text-muted hover:text-primary"
-                                >
-                                  <GitFork className="h-3 w-3" />
-                                  <span>Tree</span>
-                                </button>
-                              )}
-                            </div>
                           </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="hidden font-mono text-xs text-text-muted sm:inline">
+                              {formatLifespan(person)}
+                            </span>
+                            {isTreePage ? (
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenProfile(e, person.id)}
+                                title="Open full profile"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text-muted hover:text-primary"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span className="hidden sm:inline">Profile</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => handleLocateInTree(e, person.id)}
+                                title="Locate in tree"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text-muted hover:text-primary"
+                              >
+                                <Crosshair className="h-3 w-3" />
+                                <span className="hidden sm:inline">Tree</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        {/* Right: Compare Relation, Archive Overview Popover, Admin Menu, Auth */}
+        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            onClick={() => openRelationFinder()}
+            title="Compare relationship between two members"
+            className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted md:inline-flex"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5 text-primary" />
+            <span className="hidden xl:inline">Compare</span>
+          </button>
+
+          {/* Archive Overview Pill + Popover */}
+          <div ref={statsRef} className="relative hidden md:block">
+            <button
+              type="button"
+              onClick={() => setStatsOpen((prev) => !prev)}
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface-muted/60 px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+            >
+              <span className="font-mono font-semibold text-primary">{persons.length}</span>
+              <span className="text-text-muted">Members</span>
+              <span className="text-border">·</span>
+              <span className="font-mono font-semibold text-primary">{generationsCount}</span>
+              <span className="text-text-muted">Gens</span>
+              <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+            </button>
+
+            {statsOpen ? (
+              <div className="absolute top-full right-0 z-40 mt-2 w-72 rounded-2xl border border-border bg-surface p-4 shadow-lg">
+                <div className="flex items-center justify-between">
+                  <p className="eyebrow">ARCHIVE OVERVIEW</p>
+                  <Badge tone="neutral">{roleLabel}</Badge>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                    <div className="font-mono text-base font-semibold text-accent">{livingCount}</div>
+                    <div className="text-text-muted">Living members</div>
+                  </div>
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                    <div className="font-mono text-base font-semibold text-text-muted">
+                      {deceasedCount}
+                    </div>
+                    <div className="text-text-muted">Deceased</div>
+                  </div>
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                    <div className="font-mono text-base font-semibold text-text">
+                      {marriedCouplesCount}
+                    </div>
+                    <div className="text-text-muted">
+                      Active couples ({unions.length} unions)
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-2.5">
+                    <div className="font-mono text-base font-semibold text-text">{citiesCount}</div>
+                    <div className="text-text-muted">Cities represented</div>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center gap-2 border-t border-border pt-3">
+                  <Link
+                    to="/people"
+                    onClick={() => setStatsOpen(false)}
+                    className="flex-1 rounded-xl border border-border bg-surface px-3 py-1.5 text-center text-xs font-medium text-text hover:bg-surface-muted"
+                  >
+                    Browse Directory
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatsOpen(false)
+                      openRelationFinder()
+                    }}
+                    className="flex-1 cursor-pointer rounded-xl bg-primary px-3 py-1.5 text-center text-xs font-medium text-white hover:bg-primary-hover"
+                  >
+                    Relation Finder
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Admin Menu */}
+          {isAdmin ? (
+            <div ref={adminMenuRef} className="relative hidden lg:block">
+              <button
+                type="button"
+                aria-label="Admin menu"
+                onClick={() => setAdminMenuOpen((prev) => !prev)}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+              >
+                <Shield className="h-3.5 w-3.5 text-primary" />
+                <span>Admin</span>
+                <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+              </button>
+
+              {adminMenuOpen ? (
+                <div className="absolute top-full right-0 z-40 mt-2 w-52 rounded-2xl border border-border bg-surface p-1.5 shadow-lg">
+                  <Link
+                    to="/admin/members"
+                    onClick={() => setAdminMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text hover:bg-surface-muted"
+                  >
+                    <Shield className="h-3.5 w-3.5 text-primary" />
+                    <span>Members &amp; Roles</span>
+                  </Link>
+                  <Link
+                    to="/admin/export"
+                    onClick={() => setAdminMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text hover:bg-surface-muted"
+                  >
+                    <Download className="h-3.5 w-3.5 text-primary" />
+                    <span>Export Data</span>
+                  </Link>
                 </div>
               ) : null}
             </div>
-          </div>
+          ) : null}
 
-          <div ref={userMenuRef} className="relative flex items-center gap-2">
+          {/* User Account / Sign In */}
+          <div ref={userMenuRef} className="relative flex items-center">
             {user ? (
               <>
                 <button
                   type="button"
                   onClick={() => setUserMenuOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-2.5 py-1 text-sm font-medium text-text transition-colors hover:bg-surface-muted"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary font-mono text-xs font-semibold text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary font-mono text-[11px] font-semibold text-white">
                     {initials}
                   </span>
-                  <ChevronDown className="h-4 w-4 text-text-muted" />
+                  <span className="hidden max-w-[96px] truncate xl:inline">
+                    {profile?.display_name || user.email}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
                 </button>
 
                 {userMenuOpen ? (
-                  <div className="absolute top-full right-0 z-30 mt-2 w-60 rounded-2xl border border-border bg-surface p-2 shadow-md">
-                    <div className="border-b border-border px-3 py-2.5">
-                      <div className="truncate text-sm font-medium text-text">
-                        {profile?.display_name || user.email}
+                  <div className="absolute top-full right-0 z-40 mt-2 w-60 rounded-2xl border border-border bg-surface p-2 shadow-lg">
+                    <div className="border-b border-border px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-medium text-text">
+                          {profile?.display_name || user.email}
+                        </span>
+                        <Badge tone={role === 'admin' ? 'primary' : role === 'editor' ? 'living' : 'neutral'}>
+                          {roleLabel}
+                        </Badge>
                       </div>
                       <div className="truncate text-xs text-text-muted">{user.email}</div>
                     </div>
@@ -427,7 +504,7 @@ export function AppShell() {
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-danger hover:bg-surface-muted"
+                      className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-danger hover:bg-surface-muted"
                     >
                       <LogOut className="h-4 w-4" />
                       <span>Sign out</span>
@@ -438,26 +515,150 @@ export function AppShell() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text transition-colors hover:bg-surface-muted"
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
               >
-                <LogIn className="h-4 w-4 text-primary" />
+                <LogIn className="h-3.5 w-3.5 text-primary" />
                 <span>Sign in</span>
               </Link>
             )}
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Page body: full-bleed on Tree page, padded container elsewhere */}
-        <main
-          className={
-            isTreePage
-              ? 'flex min-h-0 w-full flex-1 flex-col p-0'
-              : 'mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 lg:px-8 lg:py-7'
-          }
-        >
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="fixed inset-0 bg-text/30 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-surface p-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-white">
+                  KF
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-text">Khan Family</div>
+                  <div className="eyebrow text-[9.5px]">FAMILY ARCHIVE</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="rounded-lg p-1.5 text-text-muted hover:bg-surface-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-1.5">
+              <TopNavTab
+                to="/"
+                icon={GitFork}
+                label="Family Tree"
+                end
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <TopNavTab
+                to="/people"
+                icon={Users}
+                label="People Directory"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  openRelationFinder()
+                }}
+                className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5 text-primary" />
+                <span>Compare Relationship</span>
+              </button>
+              {canEdit ? (
+                <Link
+                  to="/people/new"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex h-9 w-full items-center gap-2 rounded-xl bg-primary px-3 text-xs font-medium text-white"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Add Person</span>
+                </Link>
+              ) : null}
+            </div>
+
+            {isAdmin ? (
+              <div className="mt-5 border-t border-border pt-4">
+                <p className="eyebrow px-2 pb-1.5">ADMIN</p>
+                <div className="space-y-1">
+                  <Link
+                    to="/admin/members"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text hover:bg-surface-muted"
+                  >
+                    <Shield className="h-3.5 w-3.5 text-primary" />
+                    <span>Members &amp; Roles</span>
+                  </Link>
+                  <Link
+                    to="/admin/export"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text hover:bg-surface-muted"
+                  >
+                    <Download className="h-3.5 w-3.5 text-primary" />
+                    <span>Export Data</span>
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="mt-auto rounded-xl border border-border bg-surface-muted/40 p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-text">
+                  {persons.length} Members · {generationsCount} Gens
+                </span>
+                <Badge tone="neutral">{roleLabel}</Badge>
+              </div>
+              <div className="mt-1 text-text-muted">
+                {livingCount} living · {deceasedCount} deceased · {marriedCouplesCount} couples
+              </div>
+            </div>
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Full-Width Main Workspace */}
+      <main
+        className={
+          isTreePage
+            ? 'relative flex min-h-0 w-full flex-1 flex-col overflow-hidden'
+            : 'min-h-0 w-full flex-1 overflow-y-auto px-4 py-6 lg:px-8'
+        }
+        style={isTreePage ? undefined : { scrollbarGutter: 'stable' }}
+      >
+        <div className={isTreePage ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto w-full max-w-7xl'}>
           <Outlet />
-        </main>
-      </div>
+        </div>
+      </main>
+
+      <RelationFinderModal
+        open={relationFinderState.open}
+        onClose={closeRelationFinder}
+        persons={persons}
+        graph={graph}
+        initialPersonAId={relationFinderState.personAId}
+        initialPersonBId={relationFinderState.personBId}
+        onFocusPerson={(pid) => {
+          if (isTreePage) {
+            handleJumpSearch(pid)
+          } else {
+            navigate(`/?focus=${pid}`)
+          }
+        }}
+      />
     </div>
   )
 }

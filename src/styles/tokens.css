@@ -1,10 +1,12 @@
 :root {
-  --bg: #F4F6F5;
+  --bg: #F3F5F4;
   --surface: #FFFFFF;
-  --surface-muted: #EFF3F1;
-  --border: #E2E8E4;
+  --surface-muted: #EEF2F0;
+  --surface-deceased: #F8F9F8;
+  --surface-duplicate: #F4F8F6;
+  --border: #DDE4E0;
   --text: #0F1A15;
-  --text-muted: #5C6B63;
+  --text-muted: #55655D;
   --primary: #173B2E;
   --primary-hover: #0F2D22;
   --accent: #1F7A4D;
@@ -13,12 +15,23 @@
   --warning: #C98A10;
   --danger: #B42318;
 
-  /* Tree card & connector accents */
-  --female-bar: #8DB5A0;
-  --tree-line: #9FB3A8;
+  /* Tree card gender accents */
+  --male-bar: #1E4D3B;
+  --male-tint: #E4EFE9;
+  --male-text: #173B2E;
+  --female-bar: #A65A52;
+  --female-tint: #F8ECEA;
+  --female-text: #7A3832;
+
+  /* Tree connector accents */
+  --tree-line: #B2C0B8;
+  --tree-line-strong: #617C6E;
+  --tree-line-active: #173B2E;
+  --tree-line-adopted: #8B6F47;
 
   /* Elevation & radii */
-  --shadow-card: 0 1px 2px rgba(16, 24, 20, 0.05);
+  --shadow-card: 0 1px 2px rgba(15, 26, 21, 0.05), 0 4px 10px rgba(15, 26, 21, 0.03);
+  --shadow-card-hover: 0 6px 18px rgba(15, 26, 21, 0.09), 0 2px 6px rgba(15, 26, 21, 0.04);
   --radius-card: 16px;
   --radius-tile: 12px;
   --radius-btn: 12px;

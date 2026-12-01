@@ -363,3 +363,135 @@ export function computePersonRelatives(graph, personId) {
     grandchildren,
   }
 }
+
+/**
+ * Computes 1-indexed generation numbers relative to rootId (propagating to spouses).
+ */
+export function computeGenerationDepths(graph, rootId) {
+  const generations = new Map()
+  if (!rootId || !graph.personById.has(rootId)) return generations
+
+  const queue = [{ id: rootId, gen: 1 }]
+  while (queue.length > 0) {
+    const { id, gen } = queue.shift()
+    if (generations.has(id)) continue
+    generations.set(id, gen)
+
+    for (const sp of graph.spousesOf.get(id) || []) {
+      if (!generations.has(sp.spouseId)) {
+        queue.push({ id: sp.spouseId, gen })
+      }
+    }
+    for (const child of graph.childrenOf.get(id) || []) {
+      if (!generations.has(child.childId)) {
+        queue.push({ id: child.childId, gen: gen + 1 })
+      }
+    }
+    for (const parent of graph.parentsOf.get(id) || []) {
+      if (!generations.has(parent.parentId) && gen > 1) {
+        queue.push({ id: parent.parentId, gen: gen - 1 })
+      }
+    }
+  }
+
+  return generations
+}
+
+/**
+ * Finds the shortest family graph path between two people (across parent, child, and spouse edges)
+ * and pairs it with the formal blood relationship label when available.
+ */
+export function findRelationshipPath(graph, fromId, toId) {
+  if (!fromId || !toId || !graph.personById.has(fromId) || !graph.personById.has(toId)) {
+    return null
+  }
+  if (fromId === toId) {
+    const person = graph.personById.get(fromId)
+    return {
+      bloodLabel: 'Same person',
+      steps: [],
+      pathIds: [fromId],
+      summary: `${getFullName(person)}`,
+    }
+  }
+
+  const bloodLabel = getBloodRelationLabel(graph, fromId, toId)
+  const parentMap = new Map()
+  const visited = new Set([fromId])
+  const queue = [fromId]
+  let found = false
+
+  while (queue.length > 0 && !found) {
+    const currentId = queue.shift()
+    const neighbors = []
+
+    for (const p of graph.parentsOf.get(currentId) || []) {
+      const role =
+        p.kind && p.kind !== 'biological'
+          ? `${p.kind} ${p.person.gender === 'female' ? 'mother' : 'father'}`
+          : p.person.gender === 'female'
+            ? 'mother'
+            : 'father'
+      neighbors.push({ id: p.parentId, relationLabel: role, edgeKind: 'parent' })
+    }
+
+    for (const sp of graph.spousesOf.get(currentId) || []) {
+      neighbors.push({
+        id: sp.spouseId,
+        relationLabel: sp.union.status === 'divorced' ? 'former spouse' : 'spouse',
+        edgeKind: 'spouse',
+      })
+    }
+
+    for (const c of graph.childrenOf.get(currentId) || []) {
+      const role =
+        c.kind && c.kind !== 'biological'
+          ? `${c.kind} ${c.person.gender === 'female' ? 'daughter' : 'son'}`
+          : c.person.gender === 'female'
+            ? 'daughter'
+            : 'son'
+      neighbors.push({ id: c.childId, relationLabel: role, edgeKind: 'child' })
+    }
+
+    for (const next of neighbors) {
+      if (visited.has(next.id)) continue
+      visited.add(next.id)
+      parentMap.set(next.id, { prevId: currentId, ...next })
+      if (next.id === toId) {
+        found = true
+        break
+      }
+      queue.push(next.id)
+    }
+  }
+
+  if (!found) {
+    return {
+      bloodLabel,
+      steps: [],
+      pathIds: [],
+      summary: 'No connected family path recorded between these members.',
+    }
+  }
+
+  const steps = []
+  const pathIds = [toId]
+  let cursor = toId
+  while (cursor !== fromId) {
+    const link = parentMap.get(cursor)
+    steps.unshift({
+      from: graph.personById.get(link.prevId),
+      to: graph.personById.get(cursor),
+      relationLabel: link.relationLabel,
+      edgeKind: link.edgeKind,
+    })
+    pathIds.unshift(link.prevId)
+    cursor = link.prevId
+  }
+
+  return {
+    bloodLabel: bloodLabel || (steps.length === 1 ? steps[0].relationLabel : 'Connected by marriage'),
+    steps,
+    pathIds,
+  }
+}

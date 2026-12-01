@@ -3,13 +3,18 @@ import { getFullName } from '../format'
 import { getOtherPartnerId } from '../relations/graph'
 import { getBloodRelationLabel } from '../relations/kinship'
 
-export const CARD_WIDTH = 220
-export const CARD_HEIGHT = 72
-export const SPOUSE_GAP = 56
-export const SPOUSE_GAP_WITH_PILL = 116
-export const ROW_HEIGHT = 172
-export const SIBLING_SEPARATION = 32
-export const SUBTREE_SEPARATION = 56
+export const CARD_WIDTH = 236
+export const CARD_HEIGHT = 84
+export const SPOUSE_GAP = 64
+export const SPOUSE_GAP_WITH_PILL = 148
+export const ROW_HEIGHT = 188
+export const SIBLING_SEPARATION = 34
+export const SUBTREE_SEPARATION = 60
+
+export function getSpouseGap(bloodLabel) {
+  if (!bloodLabel) return SPOUSE_GAP
+  return Math.max(SPOUSE_GAP_WITH_PILL, Math.ceil(bloodLabel.length * 7.2 + 56))
+}
 
 function collectSubtreeIds(graph, rootId) {
   const subtree = new Set()
@@ -61,21 +66,51 @@ function getCanonicalParentLabel(graph, personId, subtreeIds) {
   if (parents.length === 0) return null
   const father = parents.find((p) => p.person.gender === 'male')
   const primary = father || parents[0]
-  return `Also under ${getFullName(primary.person)}`
+  return `Under ${getFullName(primary.person)}`
+}
+
+function countTreeDescendants(node) {
+  if (!node.children || node.children.length === 0) return 0
+  let count = 0
+  for (const child of node.children) {
+    count += child.cards.filter((c) => !c.isLinkedDuplicate).length
+    count += countTreeDescendants(child)
+  }
+  return count
+}
+
+function getNonBiologicalKind(graph, personId) {
+  const parents = graph.parentsOf.get(personId) || []
+  const special = parents.find((p) => p.kind && p.kind !== 'biological')
+  return special ? special.kind : null
 }
 
 /**
  * Builds the household hierarchy and assigns non-overlapping coordinates using d3-hierarchy.
+ * Supports collapsible branches (`options.collapsedIds`) and depth limits (`options.maxDepth`).
  */
-export function buildDescendantsTreeLayout(graph, rootId) {
+export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
+  const collapsedIds = options.collapsedIds instanceof Set ? options.collapsedIds : new Set()
+  const maxDepth = typeof options.maxDepth === 'number' ? options.maxDepth : null
+
   if (!rootId || !graph.personById.has(rootId)) {
-    return { nodes: [], edges: [], width: 0, height: 0, generations: 0, cardLocations: new Map() }
+    return {
+      nodes: [],
+      cards: [],
+      childGroups: [],
+      cardLocations: new Map(),
+      collapsibleHostIds: [],
+      width: 0,
+      height: 0,
+      generations: 0,
+      maxGenerations: 0,
+    }
   }
 
   const subtreeIds = collectSubtreeIds(graph, rootId)
   const visitedHosts = new Set()
 
-  function buildHouseholdNode(hostId, incomingFromParent = false) {
+  function buildHouseholdNode(hostId, incomingFromParent = false, depth = 0, parentLinkKind = 'biological') {
     visitedHosts.add(hostId)
     const hostPerson = graph.personById.get(hostId)
     const allUnions = graph.unionsOf.get(hostId) || []
@@ -103,7 +138,7 @@ export function buildDescendantsTreeLayout(graph, rootId) {
     // Arrange cards in the household row:
     // 0 spouses: [Host]
     // 1 spouse:  [Host] — [Spouse 1]
-    // 2+ spouses: [Spouse 1] — [Host] — [Spouse 2] ... (keeps Host in center for 2 unions!)
+    // 2+ spouses: [Spouse 1] — [Host] — [Spouse 2] ...
     const orderedSlots = []
     if (spouses.length === 0) {
       orderedSlots.push({ type: 'host', person: hostPerson, isLinkedDuplicate: false })
@@ -118,7 +153,6 @@ export function buildDescendantsTreeLayout(graph, rootId) {
       }
     }
 
-    // Measure card x-offsets within household (relative to left = 0)
     const cardEntries = []
     const unionAnchors = []
     let cursorX = 0
@@ -134,16 +168,18 @@ export function buildDescendantsTreeLayout(graph, rootId) {
         isHost: slot.type === 'host',
         isLinkedDuplicate: Boolean(slot.isLinkedDuplicate),
         canonicalLabel: slot.canonicalLabel || null,
+        lineageKind:
+          slot.type === 'host'
+            ? getNonBiologicalKind(graph, slot.person.id)
+            : getNonBiologicalKind(graph, slot.person.id),
       })
 
       if (i < orderedSlots.length - 1) {
         const nextSlot = orderedSlots[i + 1]
-        // Determine which spouse owns the gap between slot i and i+1
         const spouseSlot = slot.type === 'spouse' ? slot : nextSlot
-        const gap = spouseSlot.bloodLabel ? SPOUSE_GAP_WITH_PILL : SPOUSE_GAP
-
-        // First two gaps connect directly to the centered/adjacent Host
+        const gap = getSpouseGap(spouseSlot.bloodLabel)
         const isAdjacentToHost = slot.type === 'host' || nextSlot.type === 'host'
+
         unionAnchors.push({
           union: spouseSlot.union,
           bloodLabel: spouseSlot.bloodLabel,
@@ -161,9 +197,9 @@ export function buildDescendantsTreeLayout(graph, rootId) {
 
     const householdWidth = cursorX + CARD_WIDTH
 
-    // Group children of hostId by which union produced them
+    // Collect children grouped by union
     const childrenOfHost = graph.childrenOf.get(hostId) || []
-    const childNodes = []
+    const fullChildNodes = []
 
     const unionOrder = hostedUnions.map((u) => ({
       unionId: u.id,
@@ -179,18 +215,21 @@ export function buildDescendantsTreeLayout(graph, rootId) {
         const hasOther = childParents.some((p) => p.parentId === uInfo.otherPartnerId)
         if (hasOther && !visitedHosts.has(childLink.childId)) {
           assignedChildIds.add(childLink.childId)
-          const childNode = buildHouseholdNode(childLink.childId, true)
+          const childNode = buildHouseholdNode(
+            childLink.childId,
+            true,
+            depth + 1,
+            childLink.kind || 'biological',
+          )
           childNode.parentUnionId = uInfo.unionId
-          childNodes.push(childNode)
+          fullChildNodes.push(childNode)
         }
       }
     }
 
-    // Remaining children (single parent / non-union other parent)
     for (const childLink of childrenOfHost) {
       if (assignedChildIds.has(childLink.childId) || visitedHosts.has(childLink.childId)) continue
       const childParents = graph.parentsOf.get(childLink.childId) || []
-      // Only attach here if child's other parent isn't a separate union host inside subtree
       const otherParentInSubtree = childParents.some(
         (p) =>
           p.parentId !== hostId &&
@@ -201,24 +240,53 @@ export function buildDescendantsTreeLayout(graph, rootId) {
       )
       if (!otherParentInSubtree) {
         assignedChildIds.add(childLink.childId)
-        const childNode = buildHouseholdNode(childLink.childId, true)
+        const childNode = buildHouseholdNode(
+          childLink.childId,
+          true,
+          depth + 1,
+          childLink.kind || 'biological',
+        )
         childNode.parentUnionId = 'solo'
-        childNodes.push(childNode)
+        fullChildNodes.push(childNode)
       }
     }
 
-    return {
+    const node = {
       id: hostId,
       incomingFromParent,
       parentUnionId: null,
+      parentLinkKind,
       width: householdWidth,
       cards: cardEntries,
       unionAnchors,
-      children: childNodes,
+      children: fullChildNodes,
+      allChildren: fullChildNodes,
+      depth,
+      directChildCount: fullChildNodes.length,
+      hiddenDescendantsCount: 0,
+      isCollapsed: false,
     }
+
+    const hitDepthCap = maxDepth !== null && depth + 1 >= maxDepth
+    const isCollapsed = fullChildNodes.length > 0 && (collapsedIds.has(hostId) || hitDepthCap)
+    if (isCollapsed) {
+      node.hiddenDescendantsCount = countTreeDescendants(node)
+      node.isCollapsed = true
+      node.children = []
+    }
+
+    return node
   }
 
-  const rootData = buildHouseholdNode(rootId, false)
+  const rootData = buildHouseholdNode(rootId, false, 0, 'biological')
+
+  // Compute full tree generation depth before collapse filtering
+  function getFullDepth(node) {
+    if (!node.allChildren || node.allChildren.length === 0) return node.depth
+    return Math.max(...node.allChildren.map(getFullDepth))
+  }
+  const maxGenerations = getFullDepth(rootData) + 1
+
   const rootHierarchy = hierarchy(rootData, (d) => d.children)
 
   const layoutTree = tree()
@@ -233,14 +301,13 @@ export function buildDescendantsTreeLayout(graph, rootId) {
   const positioned = layoutTree(rootHierarchy)
   const descendants = positioned.descendants()
 
-  // Shift coordinates into positive canvas space with padding
-  const PADDING_X = 64
-  const PADDING_Y = 48
+  const PADDING_X = 72
+  const PADDING_Y = 64
 
   let minX = Infinity
   let maxX = -Infinity
   let maxY = 0
-  let maxDepth = 0
+  let maxVisibleDepth = 0
 
   for (const node of descendants) {
     const left = node.x - node.data.width / 2
@@ -248,7 +315,7 @@ export function buildDescendantsTreeLayout(graph, rootId) {
     minX = Math.min(minX, left)
     maxX = Math.max(maxX, right)
     maxY = Math.max(maxY, node.y)
-    maxDepth = Math.max(maxDepth, node.depth)
+    maxVisibleDepth = Math.max(maxVisibleDepth, node.depth)
   }
 
   const offsetX = PADDING_X - minX
@@ -260,10 +327,14 @@ export function buildDescendantsTreeLayout(graph, rootId) {
   const unionDotById = new Map()
   const hostTopAnchorById = new Map()
   const hostBottomAnchorById = new Map()
+  const collapsibleHostIds = []
 
   for (const node of descendants) {
     const leftX = node.x - node.data.width / 2 + offsetX
     const topY = node.y + offsetY
+    if (node.data.directChildCount > 0) {
+      collapsibleHostIds.push(node.data.id)
+    }
 
     const positionedCards = node.data.cards.map((card, idx) => {
       const absX = leftX + card.x
@@ -278,6 +349,11 @@ export function buildDescendantsTreeLayout(graph, rootId) {
         isHost: card.isHost,
         isLinkedDuplicate: card.isLinkedDuplicate,
         canonicalLabel: card.canonicalLabel,
+        lineageKind: card.lineageKind,
+        generation: node.depth + 1,
+        directChildCount: card.isHost ? node.data.directChildCount : 0,
+        hiddenDescendantsCount: card.isHost ? node.data.hiddenDescendantsCount : 0,
+        isCollapsed: card.isHost ? node.data.isCollapsed : false,
       }
       if (!card.isLinkedDuplicate) {
         cardLocations.set(card.person.id, {
@@ -296,24 +372,41 @@ export function buildDescendantsTreeLayout(graph, rootId) {
       return cardObj
     })
 
-    const positionedUnions = node.data.unionAnchors.map((anchor) => {
+    let nonAdjacentCount = 0
+    const positionedUnions = node.data.unionAnchors.map((anchor, uIdx) => {
       const dotX = leftX + anchor.dotX
       const dotY = topY + CARD_HEIGHT / 2
       const hostCard = positionedCards[anchor.hostCardIndex]
       const spouseCard = positionedCards[anchor.spouseCardIndex]
+      const archTier = anchor.isAdjacentToHost ? 0 : ++nonAdjacentCount
+      const archY = topY - 18 - (archTier - 1) * 14
       const unionObj = {
         ...anchor,
+        unionIndex: uIdx,
         dotX,
         dotY,
+        archY,
         leftX: leftX + anchor.leftCardX + CARD_WIDTH,
         rightX: leftX + anchor.rightCardX,
         hostCenterX: hostCard.x + CARD_WIDTH / 2,
         spouseCenterX: spouseCard.x + CARD_WIDTH / 2,
+        cardTopY: topY,
         cardBottomY: topY + CARD_HEIGHT,
       }
-      unionDotById.set(anchor.union.id, { x: dotX, y: dotY })
+      unionDotById.set(anchor.union.id, {
+        x: dotX,
+        y: anchor.isAdjacentToHost ? dotY : archY,
+        hostId: node.data.id,
+        spouseId: spouseCard.person.id,
+        unionIndex: uIdx,
+      })
       return unionObj
     })
+
+    const primaryCollapseAnchor =
+      positionedUnions.length === 1
+        ? { x: positionedUnions[0].dotX, y: positionedUnions[0].dotY }
+        : hostBottomAnchorById.get(node.data.id)
 
     renderedNodes.push({
       id: node.data.id,
@@ -321,6 +414,10 @@ export function buildDescendantsTreeLayout(graph, rootId) {
       x: leftX,
       y: topY,
       width: node.data.width,
+      directChildCount: node.data.directChildCount,
+      hiddenDescendantsCount: node.data.hiddenDescendantsCount,
+      isCollapsed: node.data.isCollapsed,
+      collapseAnchor: primaryCollapseAnchor,
       cards: positionedCards,
       unions: positionedUnions,
     })
@@ -333,20 +430,26 @@ export function buildDescendantsTreeLayout(graph, rootId) {
     const unionKey = node.data.parentUnionId || 'solo'
     const groupKey = `${node.parent.data.id}::${unionKey}`
     if (!childGroups.has(groupKey)) {
-      const anchor =
-        unionKey !== 'solo' && unionDotById.has(unionKey)
-          ? unionDotById.get(unionKey)
-          : hostBottomAnchorById.get(node.parent.data.id)
+      const unionAnchor = unionKey !== 'solo' ? unionDotById.get(unionKey) : null
+      const anchor = unionAnchor || hostBottomAnchorById.get(node.parent.data.id)
       childGroups.set(groupKey, {
         key: groupKey,
+        parentId: node.parent.data.id,
+        spouseId: unionAnchor?.spouseId || null,
+        unionId: unionKey,
+        unionIndex: unionAnchor?.unionIndex ?? 0,
         anchor,
-        isFromUnionDot: unionKey !== 'solo' && unionDotById.has(unionKey),
+        isFromUnionDot: Boolean(unionAnchor),
         targets: [],
       })
     }
     const targetAnchor = hostTopAnchorById.get(node.data.id)
     if (targetAnchor) {
-      childGroups.get(groupKey).targets.push(targetAnchor)
+      childGroups.get(groupKey).targets.push({
+        ...targetAnchor,
+        childId: node.data.id,
+        kind: node.data.parentLinkKind || 'biological',
+      })
     }
   }
 
@@ -355,8 +458,10 @@ export function buildDescendantsTreeLayout(graph, rootId) {
     cards: renderedCards,
     childGroups: [...childGroups.values()],
     cardLocations,
-    width: Math.max(600, maxX - minX + PADDING_X * 2),
-    height: Math.max(360, maxY + CARD_HEIGHT + PADDING_Y * 2),
-    generations: maxDepth + 1,
+    collapsibleHostIds,
+    width: Math.max(640, maxX - minX + PADDING_X * 2),
+    height: Math.max(400, maxY + CARD_HEIGHT + PADDING_Y * 2),
+    generations: maxVisibleDepth + 1,
+    maxGenerations,
   }
 }

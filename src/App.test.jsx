@@ -105,30 +105,31 @@ function renderAt(route, role = 'guest') {
   )
 }
 
-describe('Khan Family Tree role access and screens', () => {
-  it('renders public tree read-only for guests with cousin pills and no edit/admin controls', () => {
+describe('Khan Family Tree role access and redesigned screens', () => {
+  it('renders canvas-first public tree read-only for guests and opens drawer on card click', () => {
     renderAt('/', 'guest')
     expect(screen.getByText('The Khan Family Tree')).toBeInTheDocument()
     expect(screen.getByText('First cousins')).toBeInTheDocument()
-    expect(screen.getByText('Also under Ismail Khan')).toBeInTheDocument()
+    expect(screen.getByText(/Under Ismail Khan/)).toBeInTheDocument()
     expect(screen.getByText('Sign in')).toBeInTheDocument()
     expect(screen.getByTitle('Reset zoom to 100%')).toBeInTheDocument()
     expect(screen.queryByText('Add Person')).not.toBeInTheDocument()
-    expect(screen.queryByText('Members & Roles')).not.toBeInTheDocument()
+    expect(screen.queryByText('Admin')).not.toBeInTheDocument()
+    expect(screen.queryByText('View Profile')).not.toBeInTheDocument()
 
-    // Clicking Farhan card opens SidePanel without Edit button
+    // Clicking Farhan card opens the right-side Inspector Drawer without edit controls
     const farhanMatches = screen.getAllByText('Farhan Khan')
     const farhanCardBtn = farhanMatches.find((el) => el.closest('button'))
     expect(farhanCardBtn).toBeTruthy()
     fireEvent.click(farhanCardBtn)
-    expect(screen.getAllByText('View Profile').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Edit Person')).not.toBeInTheDocument()
+    expect(screen.getByText('View Profile')).toBeInTheDocument()
+    expect(screen.queryByText('Edit Bio')).not.toBeInTheDocument()
 
-    // Clicking a relative inside SidePanel selects them seamlessly
+    // Clicking a relative inside Inspector selects them seamlessly
     const parentBtn = screen
       .getAllByText('Yusuf Khan')
       .map((el) => el.closest('button'))
-      .find((btn) => btn && !btn.style.width)
+      .find((btn) => btn && btn.closest('aside'))
     expect(parentBtn).toBeTruthy()
     fireEvent.click(parentBtn)
     expect(screen.getAllByText('Sakina Qureshi').length).toBeGreaterThan(0)
@@ -141,31 +142,40 @@ describe('Khan Family Tree role access and screens', () => {
     expect(screen.getAllByText('Student').length).toBeGreaterThan(0)
   })
 
-  it('shows editor controls for editor role but hides admin routes', () => {
+  it('shows editor controls in topbar and inspector without admin controls', () => {
     renderAt('/', 'editor')
-    expect(screen.getByText('Add Person')).toBeInTheDocument()
-    expect(screen.queryByText('Members & Roles')).not.toBeInTheDocument()
-    expect(screen.queryByText('Export Data')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Add Person').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Admin')).not.toBeInTheDocument()
+
+    // Selecting a card exposes quick-link editing bar in drawer
+    const farhanMatches = screen.getAllByText('Farhan Khan')
+    const farhanCardBtn = farhanMatches.find((el) => el.closest('button'))
+    fireEvent.click(farhanCardBtn)
+    expect(screen.getByText('Edit Bio')).toBeInTheDocument()
   })
 
-  it('shows admin sidebar links for admin role', () => {
+  it('shows admin menu with Members & Roles and Export Data for admin role', () => {
     renderAt('/', 'admin')
-    expect(screen.getByText('Add Person')).toBeInTheDocument()
-    expect(screen.getByText('Members & Roles')).toBeInTheDocument()
-    expect(screen.getByText('Export Data')).toBeInTheDocument()
+    expect(screen.getAllByText('Add Person').length).toBeGreaterThan(0)
+    const adminBtn = screen.getByRole('button', { name: 'Admin menu' })
+    fireEvent.click(adminBtn)
+    expect(screen.getAllByText('Members & Roles').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Export Data').length).toBeGreaterThan(0)
   })
 
-  it('shows half sibling and cousin marriage details on Person Profile', () => {
+  it('shows half sibling, cousin marriage, and life timeline on Person Profile', () => {
     renderAt('/people/farhan', 'guest')
     expect(screen.getByRole('heading', { name: 'Farhan Khan' })).toBeInTheDocument()
     expect(screen.getAllByText('First cousins').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('Half sibling')).toBeInTheDocument()
+    expect(screen.getByText('LIFE TIMELINE')).toBeInTheDocument()
     expect(screen.queryByText('Add Parent')).not.toBeInTheDocument()
   })
 
-  it('renders People list with status filtering and hides login signup link', () => {
+  it('renders People directory with status & generation filtering and hides login signup link', () => {
     renderAt('/people', 'guest')
     expect(screen.getByRole('heading', { name: 'People' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Filter by generation')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Filter by status'), {
       target: { value: 'deceased' },
     })

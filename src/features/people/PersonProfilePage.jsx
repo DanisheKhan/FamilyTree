@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Calendar,
   GitFork,
   Heart,
   Pencil,
@@ -15,7 +18,12 @@ import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
-import { formatLifespan, formatPrecisionDate, getFullName } from '../../lib/format'
+import {
+  formatLifespan,
+  formatPrecisionDate,
+  getFullName,
+  getPersonAgeLabel,
+} from '../../lib/format'
 import { computePersonRelatives } from '../../lib/relations/kinship'
 import { useSession } from '../auth/useSession'
 import {
@@ -25,14 +33,15 @@ import {
   SpouseUnionModal,
 } from '../links/RelationshipModals'
 import { useLinkMutations } from '../links/useLinkMutations'
-import { useFamilyData } from './useFamilyData'
+import { useTreeView } from '../tree/treeSidebarContext'
 import { useUnionMutations } from '../unions/useUnionMutations'
+import { useFamilyData } from './useFamilyData'
 
 function RelativeLinkRow({ person, badge, subtext, action }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-muted/40">
       <Link to={`/people/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-        <Avatar person={person} size="sm" />
+        <Avatar person={person} size="sm" showStatusDot />
         <div className="min-w-0">
           <div className="truncate text-sm font-medium text-text">{getFullName(person)}</div>
           <div className="truncate font-mono text-xs text-text-muted">
@@ -61,6 +70,7 @@ export function PersonProfilePage() {
   const { id } = useParams()
   const { canEdit, isAdmin } = useSession()
   const { persons, graph, isLoading } = useFamilyData()
+  const { generationByPersonId, openRelationFinder } = useTreeView()
   const { removeParentChildLink } = useLinkMutations()
   const { deleteUnion } = useUnionMutations()
   const { toast } = useToast()
@@ -69,6 +79,53 @@ export function PersonProfilePage() {
   const [unlinkConfirm, setUnlinkConfirm] = useState(null)
 
   const person = graph.personById.get(id)
+
+  const timelineEvents = useMemo(() => {
+    if (!person) return []
+    const events = []
+    if (person.birth_date) {
+      events.push({
+        key: 'birth',
+        date: person.birth_date,
+        label: 'Born',
+        detail: [
+          formatPrecisionDate(person.birth_date, person.birth_precision),
+          person.birth_place,
+        ]
+          .filter(Boolean)
+          .join(' in '),
+      })
+    }
+    for (const sp of graph.spousesOf.get(person.id) || []) {
+      if (sp.union.start_date) {
+        events.push({
+          key: `m-${sp.union.id}`,
+          date: sp.union.start_date,
+          label: 'Marriage',
+          detail: `Married ${getFullName(sp.person)} (${formatPrecisionDate(sp.union.start_date, 'day')})`,
+        })
+      }
+    }
+    for (const c of graph.childrenOf.get(person.id) || []) {
+      if (c.person.birth_date) {
+        events.push({
+          key: `c-${c.childId}`,
+          date: c.person.birth_date,
+          label: 'Child Born',
+          detail: `${getFullName(c.person)} (${formatPrecisionDate(c.person.birth_date, c.person.birth_precision)})`,
+        })
+      }
+    }
+    if (!person.is_living && person.death_date) {
+      events.push({
+        key: 'death',
+        date: person.death_date,
+        label: 'Passed Away',
+        detail: formatPrecisionDate(person.death_date, 'day'),
+      })
+    }
+    return events.sort((a, b) => a.date.localeCompare(b.date))
+  }, [person, graph])
 
   if (isLoading) {
     return (
@@ -94,6 +151,8 @@ export function PersonProfilePage() {
   }
 
   const rels = computePersonRelatives(graph, person.id)
+  const generation = generationByPersonId.get(person.id)
+  const ageLabel = getPersonAgeLabel(person)
 
   const handleConfirmUnlink = async () => {
     if (!unlinkConfirm) return
@@ -123,16 +182,33 @@ export function PersonProfilePage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+        <Link to="/people" className="inline-flex items-center gap-1 hover:text-primary">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>People Directory</span>
+        </Link>
+        <span>/</span>
+        {generation ? <span>Generation {generation}</span> : <span>Member Profile</span>}
+      </div>
+
       <PageHeader
-        eyebrow="KHAN FAMILY - PROFILE"
+        eyebrow={generation ? `KHAN FAMILY · GENERATION ${generation}` : 'KHAN FAMILY · PROFILE'}
         title={getFullName(person)}
         subtitle={
-          person.nickname
-            ? `Known as "${person.nickname}" · ${formatLifespan(person)}`
-            : formatLifespan(person)
+          [
+            person.nickname ? `Known as "${person.nickname}"` : null,
+            formatLifespan(person),
+            ageLabel,
+          ]
+            .filter(Boolean)
+            .join(' · ')
         }
         actions={
           <>
+            <Button variant="secondary" onClick={() => openRelationFinder(person.id)}>
+              <ArrowLeftRight className="h-4 w-4" />
+              <span>Compare Relation</span>
+            </Button>
             <Link to={`/?focus=${person.id}`}>
               <Button variant="secondary">
                 <GitFork className="h-4 w-4" />
@@ -155,7 +231,7 @@ export function PersonProfilePage() {
       <Card className="p-6">
         <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
           <div className="flex items-start gap-4">
-            <Avatar person={person} size="lg" />
+            <Avatar person={person} size="lg" showStatusDot />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={person.is_living ? 'living' : 'deceased'}>
@@ -164,6 +240,7 @@ export function PersonProfilePage() {
                 <Badge tone="neutral" className="capitalize">
                   {person.gender}
                 </Badge>
+                {generation ? <Badge tone="primary">Generation {generation}</Badge> : null}
               </div>
 
               <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -248,7 +325,28 @@ export function PersonProfilePage() {
         </div>
       </Card>
 
-      {/* Relative sections (only shown if non-empty) */}
+      {/* Chronological Life Timeline */}
+      {timelineEvents.length > 1 ? (
+        <Card className="p-5">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-primary" />
+            <p className="eyebrow">LIFE TIMELINE</p>
+          </div>
+          <ol className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {timelineEvents.map((ev) => (
+              <li
+                key={ev.key}
+                className="rounded-xl border border-border bg-surface-muted/35 px-3.5 py-2.5 text-xs"
+              >
+                <div className="font-semibold text-primary">{ev.label}</div>
+                <div className="mt-0.5 text-text-muted">{ev.detail}</div>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      ) : null}
+
+      {/* Relative sections */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {rels.parents.length > 0 ? (
           <RelativeSection title="PARENTS">
@@ -460,6 +558,7 @@ export function PersonProfilePage() {
 
       {/* Relationship modals */}
       <AddParentModal
+        key={`parent-${person.id}`}
         open={modalState?.type === 'parent'}
         onClose={() => setModalState(null)}
         person={person}
@@ -468,6 +567,7 @@ export function PersonProfilePage() {
       />
 
       <SpouseUnionModal
+        key={`spouse-${person.id}-${modalState?.union?.id || 'new'}`}
         open={modalState?.type === 'spouse' || modalState?.type === 'edit-union'}
         onClose={() => setModalState(null)}
         person={person}
@@ -477,6 +577,7 @@ export function PersonProfilePage() {
       />
 
       <AddChildModal
+        key={`child-${person.id}`}
         open={modalState?.type === 'child'}
         onClose={() => setModalState(null)}
         person={person}
@@ -485,6 +586,7 @@ export function PersonProfilePage() {
       />
 
       <AddSiblingModal
+        key={`sibling-${person.id}`}
         open={modalState?.type === 'sibling'}
         onClose={() => setModalState(null)}
         person={person}

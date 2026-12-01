@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildFamilyGraph, wouldCreateCycle } from './graph'
-import { computePersonRelatives, getBloodRelationLabel } from './kinship'
+import {
+  computeGenerationDepths,
+  computePersonRelatives,
+  findRelationshipPath,
+  getBloodRelationLabel,
+} from './kinship'
 
 function buildTestDatasetGraph() {
   const persons = [
@@ -124,5 +129,20 @@ describe('kinship & graph rules', () => {
     expect(wouldCreateCycle(graph, 'abdul', 'zoya')).toBe(true)
     expect(wouldCreateCycle(graph, 'abdul', 'abdul')).toBe(true)
     expect(wouldCreateCycle(graph, 'zoya', 'tariq')).toBe(false)
+  })
+
+  it('computes generation depths and shortest relationship path', () => {
+    const gens = computeGenerationDepths(graph, 'abdul')
+    expect(gens.get('abdul')).toBe(1)
+    expect(gens.get('yusuf')).toBe(2)
+    expect(gens.get('farhan')).toBe(3)
+    expect(gens.get('zoya')).toBe(4)
+
+    const cousinPath = findRelationshipPath(graph, 'farhan', 'ayesha')
+    expect(cousinPath?.bloodLabel).toBe('First cousins')
+    expect(cousinPath?.steps.length).toBeGreaterThanOrEqual(1)
+
+    const adoptedPath = findRelationshipPath(graph, 'farhan', 'tariq')
+    expect(adoptedPath?.steps.length).toBeGreaterThan(0)
   })
 })

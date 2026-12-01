@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { computeGenerationDepths } from '../../lib/relations/kinship'
 import { buildFocusTreeLayout } from '../../lib/treeLayout/focusLayout'
 import { buildDescendantsTreeLayout } from '../../lib/treeLayout/householdTree'
 import { useFamilyData } from '../people/useFamilyData'
@@ -25,16 +26,29 @@ export function TreeViewProvider({ children }) {
   const [focusPersonId, setFocusPersonId] = useState('')
   const [selectedPersonId, setSelectedPersonId] = useState(undefined)
   const [highlightedPersonId, setHighlightedPersonId] = useState('')
+  const [hoveredPersonId, setHoveredPersonId] = useState('')
   const [zoomScale, setZoomScale] = useState(0.85)
+  const [collapsedIds, setCollapsedIds] = useState(() => new Set())
+  const [maxDepth, setMaxDepth] = useState(null)
+  const [relationFinderState, setRelationFinderState] = useState({
+    open: false,
+    personAId: '',
+    personBId: '',
+  })
 
   const controlsRef = useRef(null)
   const highlightTimerRef = useRef(null)
+
   const registerControls = useCallback((controls) => {
     controlsRef.current = controls
   }, [])
-  const handleScaleChange = useCallback((nextScale) => {
-    setZoomScale(nextScale)
-  }, [])
+
+  const handleScaleChange = useCallback(
+    (nextScale) => {
+      setZoomScale(nextScale)
+    },
+    [setZoomScale],
+  )
 
   const pulseHighlight = useCallback(
     (personId) => {
@@ -68,8 +82,16 @@ export function TreeViewProvider({ children }) {
     if (viewMode === 'focus') {
       return buildFocusTreeLayout(graph, activeFocusId)
     }
-    return buildDescendantsTreeLayout(graph, activeRootId)
-  }, [viewMode, graph, activeRootId, activeFocusId])
+    return buildDescendantsTreeLayout(graph, activeRootId, {
+      collapsedIds,
+      maxDepth,
+    })
+  }, [viewMode, graph, activeRootId, activeFocusId, collapsedIds, maxDepth])
+
+  const generationByPersonId = useMemo(
+    () => computeGenerationDepths(graph, defaultRootId || activeRootId),
+    [graph, defaultRootId, activeRootId],
+  )
 
   const livingCount = useMemo(() => persons.filter((p) => p.is_living).length, [persons])
   const marriedCouplesCount = useMemo(
@@ -77,9 +99,58 @@ export function TreeViewProvider({ children }) {
     [unions],
   )
   const generationsCount = useMemo(() => {
-    if (viewMode === 'descendants') return layout.generations || 0
-    return buildDescendantsTreeLayout(graph, activeRootId).generations || 0
+    if (viewMode === 'descendants') return layout.maxGenerations || layout.generations || 0
+    const full = buildDescendantsTreeLayout(graph, activeRootId)
+    return full.maxGenerations || full.generations || 0
   }, [viewMode, layout, graph, activeRootId])
+
+  const citiesCount = useMemo(() => {
+    const cities = new Set()
+    for (const p of persons) {
+      const c = (p.current_city || '').trim()
+      if (c) cities.add(c.toLowerCase())
+    }
+    return cities.size
+  }, [persons])
+
+  // Active lineage trace: highlights direct parents, spouses, and children of hovered or selected person
+  const lineageTrace = useMemo(() => {
+    const targetId = hoveredPersonId || activeSelectedId
+    if (!targetId || !graph.personById.has(targetId)) {
+      return { active: false, targetId: '', personIds: new Set() }
+    }
+    const personIds = new Set([targetId])
+    for (const p of graph.parentsOf.get(targetId) || []) {
+      personIds.add(p.parentId)
+    }
+    for (const sp of graph.spousesOf.get(targetId) || []) {
+      personIds.add(sp.spouseId)
+    }
+    for (const c of graph.childrenOf.get(targetId) || []) {
+      personIds.add(c.childId)
+    }
+    return { active: true, targetId, personIds }
+  }, [hoveredPersonId, activeSelectedId, graph])
+
+  const toggleCollapseHost = useCallback(
+    (hostId) => {
+      setCollapsedIds((prev) => {
+        const next = new Set(prev)
+        if (next.has(hostId)) {
+          next.delete(hostId)
+        } else {
+          next.add(hostId)
+        }
+        return next
+      })
+    },
+    [setCollapsedIds],
+  )
+
+  const expandAllBranches = useCallback(() => {
+    setCollapsedIds(new Set())
+    setMaxDepth(null)
+  }, [setCollapsedIds, setMaxDepth])
 
   const handleSelectCard = useCallback(
     (card) => {
@@ -118,9 +189,9 @@ export function TreeViewProvider({ children }) {
       layout.cardLocations,
       setSearchParams,
       setSelectedPersonId,
-      pulseHighlight,
       setFocusPersonId,
       setLocalViewMode,
+      pulseHighlight,
     ],
   )
 
@@ -147,7 +218,26 @@ export function TreeViewProvider({ children }) {
         setSearchParams({ focus: target })
       }
     },
-    [activeFocusId, activeRootId, setSearchParams, setLocalViewMode, setFocusPersonId, setSelectedPersonId],
+    [
+      activeFocusId,
+      activeRootId,
+      setSearchParams,
+      setLocalViewMode,
+      setFocusPersonId,
+      setSelectedPersonId,
+    ],
+  )
+
+  const handleDoubleClickCard = useCallback(
+    (card) => {
+      if (!card?.person?.id) return
+      if (viewMode === 'focus') {
+        switchToFocus(card.person.id)
+      } else {
+        locatePerson(card.person.id)
+      }
+    },
+    [viewMode, switchToFocus, locatePerson],
   )
 
   const selectPerson = useCallback(
@@ -162,6 +252,38 @@ export function TreeViewProvider({ children }) {
     [handleJumpSearch, setSelectedPersonId, setHighlightedPersonId],
   )
 
+  const resetToDefaultRoot = useCallback(() => {
+    setRootPersonId(defaultRootId)
+    setCollapsedIds(new Set())
+    setMaxDepth(null)
+    setLocalViewMode('descendants')
+    if (searchParams.get('focus')) setSearchParams({})
+    window.setTimeout(() => controlsRef.current?.fitToScreen(), 60)
+  }, [
+    defaultRootId,
+    searchParams,
+    setSearchParams,
+    setRootPersonId,
+    setCollapsedIds,
+    setMaxDepth,
+    setLocalViewMode,
+  ])
+
+  const openRelationFinder = useCallback(
+    (personAId = '', personBId = '') => {
+      setRelationFinderState({
+        open: true,
+        personAId: personAId || activeSelectedId || activeRootId || '',
+        personBId: personBId || '',
+      })
+    },
+    [activeSelectedId, activeRootId, setRelationFinderState],
+  )
+
+  const closeRelationFinder = useCallback(() => {
+    setRelationFinderState((prev) => ({ ...prev, open: false }))
+  }, [setRelationFinderState])
+
   const value = useMemo(
     () => ({
       persons,
@@ -170,25 +292,41 @@ export function TreeViewProvider({ children }) {
       isLoading,
       error,
       viewMode,
+      defaultRootId,
       activeRootId,
       activeFocusId,
       activeSelectedId,
       highlightedPersonId,
+      hoveredPersonId,
+      lineageTrace,
       layout,
+      generationByPersonId,
       livingCount,
       marriedCouplesCount,
       generationsCount,
+      citiesCount,
       zoomScale,
+      collapsedIds,
+      maxDepth,
+      relationFinderState,
       selectedPerson: activeSelectedId ? graph.personById.get(activeSelectedId) : null,
       setRootPersonId,
+      setHoveredPersonId,
+      setMaxDepth,
+      toggleCollapseHost,
+      expandAllBranches,
+      resetToDefaultRoot,
       switchToDescendants,
       switchToFocus,
       selectPerson,
       locatePerson,
       handleSelectCard,
+      handleDoubleClickCard,
       handleJumpSearch,
       registerControls,
       handleScaleChange,
+      openRelationFinder,
+      closeRelationFinder,
     }),
     [
       persons,
@@ -197,24 +335,40 @@ export function TreeViewProvider({ children }) {
       isLoading,
       error,
       viewMode,
+      defaultRootId,
       activeRootId,
       activeFocusId,
       activeSelectedId,
       highlightedPersonId,
+      hoveredPersonId,
+      lineageTrace,
       layout,
+      generationByPersonId,
       livingCount,
       marriedCouplesCount,
       generationsCount,
+      citiesCount,
       zoomScale,
+      collapsedIds,
+      maxDepth,
+      relationFinderState,
       setRootPersonId,
+      setHoveredPersonId,
+      setMaxDepth,
+      toggleCollapseHost,
+      expandAllBranches,
+      resetToDefaultRoot,
       switchToDescendants,
       switchToFocus,
       selectPerson,
       locatePerson,
       handleSelectCard,
+      handleDoubleClickCard,
       handleJumpSearch,
       registerControls,
       handleScaleChange,
+      openRelationFinder,
+      closeRelationFinder,
     ],
   )
 

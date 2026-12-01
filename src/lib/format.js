@@ -1,4 +1,4 @@
-import { format, isValid, parseISO } from 'date-fns'
+import { differenceInYears, format, isValid, parseISO } from 'date-fns'
 
 export function getFullName(person) {
   if (!person) return 'Unknown'
@@ -47,4 +47,28 @@ export function formatLifespan(person) {
 
   if (birthYear) return `b. ${birthYear}`
   return 'Living'
+}
+
+export function getPersonAgeLabel(person, now = new Date()) {
+  if (!person) return null
+  const birth = parseDateSafe(person.birth_date)
+  if (!birth) return null
+
+  if (!person.is_living) {
+    const death = parseDateSafe(person.death_date)
+    if (!death) return null
+    if (person.birth_precision === 'year') {
+      const years = death.getFullYear() - birth.getFullYear()
+      return years >= 0 ? `~${years} yrs` : null
+    }
+    const years = differenceInYears(death, birth)
+    return years >= 0 ? `${years} yrs` : null
+  }
+
+  if (person.birth_precision === 'year') {
+    const years = now.getFullYear() - birth.getFullYear()
+    return years >= 0 ? `~${years} yrs` : null
+  }
+  const years = differenceInYears(now, birth)
+  return years >= 0 ? `${years} yrs` : null
 }

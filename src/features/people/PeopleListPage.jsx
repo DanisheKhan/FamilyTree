@@ -1,14 +1,26 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Plus, Search, Users } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+  LayoutGrid,
+  List,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+} from 'lucide-react'
 import { Avatar, EmptyState } from '../../components/ui/Avatar'
-import { Badge, Chip } from '../../components/ui/Badge'
+import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
-import { PageHeader } from '../../components/ui/Card'
+import { Card, PageHeader } from '../../components/ui/Card'
 import { Input, Select } from '../../components/ui/FormFields'
 import { Table } from '../../components/ui/Table'
-import { formatPrecisionDate, getFullName } from '../../lib/format'
+import { formatLifespan, formatPrecisionDate, getFullName } from '../../lib/format'
 import { useSession } from '../auth/useSession'
+import { useTreeView } from '../tree/treeSidebarContext'
 import { useFamilyData } from './useFamilyData'
 
 const PAGE_SIZE = 25
@@ -17,31 +29,68 @@ export function PeopleListPage() {
   const navigate = useNavigate()
   const { canEdit } = useSession()
   const { persons, graph, isLoading, error } = useFamilyData()
+  const { generationByPersonId, openRelationFinder } = useTreeView()
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [genderFilter, setGenderFilter] = useState('all')
+  const [generationFilter, setGenerationFilter] = useState('all')
+  const [cityFilter, setCityFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('name')
+  const [viewLayout, setViewLayout] = useState('table')
   const [page, setPage] = useState(1)
 
-  const livingCount = useMemo(
-    () => persons.filter((person) => person.is_living).length,
-    [persons],
-  )
+  const availableGenerations = useMemo(() => {
+    const gens = new Set(generationByPersonId.values())
+    return [...gens].sort((a, b) => a - b)
+  }, [generationByPersonId])
+
+  const availableCities = useMemo(() => {
+    const citySet = new Set()
+    for (const p of persons) {
+      const c = (p.current_city || p.birth_place || '').trim()
+      if (c) citySet.add(c)
+    }
+    return [...citySet].sort((a, b) => a.localeCompare(b))
+  }, [persons])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return persons.filter((person) => {
+    const list = persons.filter((person) => {
       if (statusFilter === 'living' && !person.is_living) return false
       if (statusFilter === 'deceased' && person.is_living) return false
       if (genderFilter !== 'all' && person.gender !== genderFilter) return false
+
+      const gen = generationByPersonId.get(person.id)
+      if (generationFilter !== 'all' && String(gen || '') !== generationFilter) return false
+
+      const cityVal = (person.current_city || person.birth_place || '').trim()
+      if (cityFilter !== 'all' && cityVal !== cityFilter) return false
+
       if (!q) return true
       const full = getFullName(person).toLowerCase()
       const nick = (person.nickname || '').toLowerCase()
+      const occ = (person.occupation || '').toLowerCase()
       const city = (person.current_city || '').toLowerCase()
       const place = (person.birth_place || '').toLowerCase()
-      return full.includes(q) || nick.includes(q) || city.includes(q) || place.includes(q)
+      return full.includes(q) || nick.includes(q) || occ.includes(q) || city.includes(q) || place.includes(q)
     })
-  }, [persons, search, statusFilter, genderFilter])
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'birth_asc') {
+        return (a.birth_date || '9999-12-31').localeCompare(b.birth_date || '9999-12-31')
+      }
+      if (sortBy === 'birth_desc') {
+        return (b.birth_date || '0000-01-01').localeCompare(a.birth_date || '0000-01-01')
+      }
+      if (sortBy === 'generation') {
+        const ga = generationByPersonId.get(a.id) ?? 99
+        const gb = generationByPersonId.get(b.id) ?? 99
+        if (ga !== gb) return ga - gb
+      }
+      return getFullName(a).localeCompare(getFullName(b))
+    })
+  }, [persons, search, statusFilter, genderFilter, generationFilter, cityFilter, sortBy, generationByPersonId])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
@@ -54,24 +103,31 @@ export function PeopleListPage() {
     {
       key: 'name',
       header: 'Name',
-      render: (person) => (
-        <div className="flex items-center gap-3">
-          <Avatar person={person} size="sm" />
-          <div className="min-w-0">
-            <div className="font-medium text-text">{getFullName(person)}</div>
-            {person.nickname ? (
-              <div className="text-xs text-text-muted">&ldquo;{person.nickname}&rdquo;</div>
-            ) : null}
+      render: (person) => {
+        const gen = generationByPersonId.get(person.id)
+        return (
+          <div className="flex items-center gap-3">
+            <Avatar person={person} size="sm" showStatusDot />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-text">{getFullName(person)}</span>
+                {gen ? (
+                  <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+                    G{gen}
+                  </span>
+                ) : null}
+              </div>
+              {person.nickname || person.occupation ? (
+                <div className="truncate text-xs text-text-muted">
+                  {person.nickname ? `"${person.nickname}"` : ''}
+                  {person.nickname && person.occupation ? ' · ' : ''}
+                  {person.occupation || ''}
+                </div>
+              ) : null}
+            </div>
           </div>
-        </div>
-      ),
-    },
-    {
-      key: 'gender',
-      header: 'Gender',
-      render: (person) => (
-        <span className="capitalize text-text-muted">{person.gender}</span>
-      ),
+        )
+      },
     },
     {
       key: 'born',
@@ -115,6 +171,37 @@ export function PeopleListPage() {
         )
       },
     },
+    {
+      key: 'actions',
+      header: 'Actions',
+      headerClassName: 'text-right',
+      cellClassName: 'text-right',
+      render: (person) => (
+        <div
+          className="inline-flex items-center justify-end gap-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Link
+            to={`/?focus=${person.id}`}
+            title={`Focus ${getFullName(person)} on tree`}
+            aria-label={`Focus ${getFullName(person)} on tree`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <Crosshair className="h-3.5 w-3.5" />
+          </Link>
+          {canEdit ? (
+            <Link
+              to={`/people/${person.id}/edit`}
+              title={`Edit ${getFullName(person)}`}
+              aria-label={`Edit ${getFullName(person)}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Link>
+          ) : null}
+        </div>
+      ),
+    },
   ]
 
   if (error) {
@@ -128,21 +215,17 @@ export function PeopleListPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        eyebrow="KHAN FAMILY - DIRECTORY"
+        eyebrow="KHAN FAMILY · DIRECTORY"
         title="People"
-        subtitle="Browse, search, and filter everyone recorded in the Khan family tree."
+        subtitle="Browse, filter by generation or city, and jump directly to anyone on the tree."
         actions={
           <>
-            <Chip>
-              <span className="font-mono font-semibold">{persons.length}</span>
-              <span>Members</span>
-            </Chip>
-            <Chip>
-              <span className="font-mono font-semibold text-accent">{livingCount}</span>
-              <span>Living</span>
-            </Chip>
+            <Button variant="secondary" onClick={() => openRelationFinder()}>
+              <ArrowLeftRight className="h-4 w-4" />
+              <span>Compare Relation</span>
+            </Button>
             {canEdit ? (
               <Link to="/people/new">
                 <Button>
@@ -155,50 +238,140 @@ export function PeopleListPage() {
         }
       />
 
-      {/* Search and filters */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="relative md:col-span-6">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-text-muted" />
-          <Input
-            type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Filter by name, nickname, or city..."
-            className="pl-10"
-          />
+      {/* Faceted Filters & Sort Toolbar */}
+      <Card className="p-3.5">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+          <div className="relative md:col-span-4">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+            <Input
+              type="search"
+              size="sm"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Filter name, nickname, city, or job..."
+              className="pl-9"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <Select
+              size="sm"
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="all">All statuses</option>
+              <option value="living">Living only</option>
+              <option value="deceased">Deceased only</option>
+            </Select>
+          </div>
+
+          <div className="md:col-span-2">
+            <Select
+              size="sm"
+              aria-label="Filter by gender"
+              value={genderFilter}
+              onChange={(e) => {
+                setGenderFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="all">All genders</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </Select>
+          </div>
+
+          <div className="md:col-span-2">
+            <Select
+              size="sm"
+              aria-label="Filter by generation"
+              value={generationFilter}
+              onChange={(e) => {
+                setGenerationFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="all">All generations</option>
+              {availableGenerations.map((g) => (
+                <option key={g} value={String(g)}>
+                  Generation {g}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="md:col-span-2">
+            <Select
+              size="sm"
+              aria-label="Filter by city"
+              value={cityFilter}
+              onChange={(e) => {
+                setCityFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="all">All cities</option>
+              {availableCities.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
-        <div className="md:col-span-3">
-          <Select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="all">All statuses</option>
-            <option value="living">Living only</option>
-            <option value="deceased">Deceased only</option>
-          </Select>
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-text-muted">
+          <span>
+            Showing <span className="font-mono font-semibold text-text">{filtered.length}</span> of{' '}
+            <span className="font-mono font-semibold text-text">{persons.length}</span> members
+          </span>
+
+          <div className="flex items-center gap-2">
+            <Select
+              size="sm"
+              aria-label="Sort members"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="h-8 w-auto min-w-[140px]"
+            >
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="generation">Sort: Generation</option>
+              <option value="birth_asc">Sort: Birth Year (Oldest)</option>
+              <option value="birth_desc">Sort: Birth Year (Newest)</option>
+            </Select>
+
+            <div className="hidden items-center rounded-xl border border-border bg-surface-muted/70 p-0.5 md:inline-flex">
+              <button
+                type="button"
+                onClick={() => setViewLayout('table')}
+                aria-label="Table view"
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg ${
+                  viewLayout === 'table' ? 'bg-surface text-text shadow-xs' : 'text-text-muted'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewLayout('cards')}
+                aria-label="Card grid view"
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg ${
+                  viewLayout === 'cards' ? 'bg-surface text-text shadow-xs' : 'text-text-muted'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="md:col-span-3">
-          <Select
-            aria-label="Filter by gender"
-            value={genderFilter}
-            onChange={(e) => {
-              setGenderFilter(e.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="all">All genders</option>
-            <option value="male">Male</option>
-            <option value="female">Female</option>
-          </Select>
-        </div>
-      </div>
+      </Card>
 
       {isLoading ? (
         <div className="rounded-2xl border border-border bg-surface p-8 text-sm text-text-muted">
@@ -206,19 +379,115 @@ export function PeopleListPage() {
         </div>
       ) : (
         <>
-          <Table
-            columns={columns}
-            rows={pageRows}
-            getRowKey={(row) => row.id}
-            onRowClick={(person) => navigate(`/people/${person.id}`)}
-            emptyState={
+          {/* Table view (desktop when viewLayout === 'table') */}
+          <div className={viewLayout === 'table' ? 'hidden md:block' : 'hidden'}>
+            <Table
+              columns={columns}
+              rows={pageRows}
+              getRowKey={(row) => row.id}
+              onRowClick={(person) => navigate(`/people/${person.id}`)}
+              emptyState={
+                <EmptyState
+                  icon={Users}
+                  title="No matching people"
+                  description="Try clearing your search term or active filters."
+                />
+              }
+            />
+          </div>
+
+          {/* Responsive Card Grid (always shown on mobile, or on desktop when viewLayout === 'cards') */}
+          <div className={viewLayout === 'cards' ? 'block' : 'block md:hidden'}>
+            {pageRows.length === 0 ? (
               <EmptyState
                 icon={Users}
                 title="No matching people"
-                description="Try clearing your search term or status filter."
+                description="Try clearing your search term or active filters."
               />
-            }
-          />
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {pageRows.map((person) => {
+                  const gen = generationByPersonId.get(person.id)
+                  const spouses = graph.spousesOf.get(person.id) || []
+                  return (
+                    <Card
+                      key={person.id}
+                      className="flex flex-col justify-between p-4 transition-colors hover:border-primary/40"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          to={`/people/${person.id}`}
+                          className="flex min-w-0 flex-1 items-center gap-3"
+                        >
+                          <Avatar person={person} size="md" showStatusDot />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-semibold text-text">
+                                {getFullName(person)}
+                              </span>
+                              {gen ? (
+                                <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+                                  G{gen}
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="truncate font-mono text-xs text-text-muted">
+                              {formatLifespan(person)}
+                            </div>
+                          </div>
+                        </Link>
+                        <Badge tone={person.is_living ? 'living' : 'deceased'}>
+                          {person.is_living ? 'Living' : 'Deceased'}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-3 space-y-1 text-xs text-text-muted">
+                        {(person.current_city || person.birth_place || person.occupation) ? (
+                          <div className="truncate">
+                            {[person.occupation, person.current_city || person.birth_place]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        ) : null}
+                        {spouses.length > 0 ? (
+                          <div className="truncate">
+                            Spouse: {spouses.map((s) => getFullName(s.person)).join(', ')}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                        <Link
+                          to={`/people/${person.id}`}
+                          className="text-xs font-medium text-primary hover:underline"
+                        >
+                          View Profile →
+                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            to={`/?focus=${person.id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-text hover:bg-surface-muted"
+                          >
+                            <Crosshair className="h-3 w-3" />
+                            <span>Tree</span>
+                          </Link>
+                          {canEdit ? (
+                            <Link
+                              to={`/people/${person.id}/edit`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-text hover:bg-surface-muted"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              <span>Edit</span>
+                            </Link>
+                          ) : null}
+                        </div>
+                      </div>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+          </div>
 
           {filtered.length > PAGE_SIZE ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm">
