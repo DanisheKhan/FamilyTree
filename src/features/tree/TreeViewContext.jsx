@@ -38,6 +38,25 @@ export function TreeViewProvider({ children }) {
 
   const controlsRef = useRef(null)
   const highlightTimerRef = useRef(null)
+  const hoverClearTimerRef = useRef(null)
+
+  const handleHoverPerson = useCallback(
+    (personId) => {
+      if (hoverClearTimerRef.current) {
+        window.clearTimeout(hoverClearTimerRef.current)
+        hoverClearTimerRef.current = null
+      }
+      if (personId) {
+        setHoveredPersonId(personId)
+      } else {
+        hoverClearTimerRef.current = window.setTimeout(() => {
+          setHoveredPersonId('')
+          hoverClearTimerRef.current = null
+        }, 45)
+      }
+    },
+    [setHoveredPersonId],
+  )
 
   const registerControls = useCallback((controls) => {
     controlsRef.current = controls
@@ -45,7 +64,7 @@ export function TreeViewProvider({ children }) {
 
   const handleScaleChange = useCallback(
     (nextScale) => {
-      setZoomScale(nextScale)
+      setZoomScale((prev) => (Math.abs(prev - nextScale) > 0.005 ? nextScale : prev))
     },
     [setZoomScale],
   )
@@ -311,7 +330,7 @@ export function TreeViewProvider({ children }) {
       relationFinderState,
       selectedPerson: activeSelectedId ? graph.personById.get(activeSelectedId) : null,
       setRootPersonId,
-      setHoveredPersonId,
+      setHoveredPersonId: handleHoverPerson,
       setMaxDepth,
       toggleCollapseHost,
       expandAllBranches,
@@ -353,7 +372,7 @@ export function TreeViewProvider({ children }) {
       maxDepth,
       relationFinderState,
       setRootPersonId,
-      setHoveredPersonId,
+      handleHoverPerson,
       setMaxDepth,
       toggleCollapseHost,
       expandAllBranches,

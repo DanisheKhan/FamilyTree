@@ -29,8 +29,8 @@ export function PersonCard({
       : highlighted
         ? 'border-2 border-accent bg-surface ring-4 ring-accent/20'
         : isDeceased
-          ? 'border border-border bg-surface-deceased hover:border-primary/45'
-          : 'border border-border bg-surface hover:border-primary/45'
+          ? 'border border-border bg-surface-deceased hover:border-primary/55 hover:shadow-md'
+          : 'border border-border bg-surface hover:border-primary/55 hover:shadow-md'
 
   const locationOrRole = isLinkedDuplicate
     ? null
@@ -78,7 +78,7 @@ export function PersonCard({
         style={{
           boxShadow: selected || isCenter ? 'var(--shadow-card-hover)' : 'var(--shadow-card)',
         }}
-        className={`relative flex h-full w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl pr-3 pl-4 text-left transition-all duration-150 group-hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${borderClasses}`}
+        className={`relative flex h-full w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl pr-3 pl-4 text-left transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${borderClasses}`}
       >
         {/* 4px gender left bar */}
         <span
@@ -147,8 +147,8 @@ export function PersonCard({
         </div>
       </button>
 
-      {/* Hover quick-action pill (sibling to main button for clean HTML semantics) */}
-      <div className="pointer-events-none absolute -top-3 right-2 z-20 flex items-center gap-0.5 rounded-full border border-border bg-surface/95 p-0.5 opacity-0 shadow-sm backdrop-blur-xs transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+      {/* Hover quick-action pill (anchored cleanly without shifting card position) */}
+      <div className="pointer-events-none absolute -top-3.5 right-2 z-20 flex items-center gap-0.5 rounded-full border border-border bg-surface/95 p-0.5 opacity-0 shadow-sm backdrop-blur-xs transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
         {!isCenter ? (
           <button
             type="button"
@@ -180,8 +180,8 @@ export function PersonCard({
         {canEdit ? (
           <button
             type="button"
-            title={`Add relative for ${person.first_name}`}
-            aria-label={`Add relative for ${getFullName(person)}`}
+            title={`Add child for ${person.first_name}`}
+            aria-label={`Add child for ${getFullName(person)}`}
             onClick={(e) => {
               e.stopPropagation()
               onQuickAdd?.(person.id)

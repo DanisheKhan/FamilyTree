@@ -395,11 +395,11 @@ export function TreeCanvas({
         panning={{ velocityDisabled: false }}
         onInit={(ref) => {
           onScaleChange?.(ref.state.scale)
-          setTransformState({ ...ref.state })
+          if (minimapOpen) setTransformState({ ...ref.state })
         }}
         onTransform={(_ref, state) => {
           onScaleChange?.(state.scale)
-          setTransformState({ ...state })
+          if (minimapOpen) setTransformState({ ...state })
         }}
       >
         <TransformComponent
