@@ -341,6 +341,7 @@ const TreeMinimap = memo(function TreeMinimap({
   onPanToCanvasPoint,
 }) {
   useEffect(() => {
+    if (!viewportRectRef?.current || !transformStateRef || !containerSizeRef) return
     applyMinimapViewportAttributes(
       viewportRectRef.current,
       transformStateRef.current,
@@ -1313,10 +1314,17 @@ export function TreeCanvas({
         panning={{ velocityDisabled: false }}
         onPanningStart={() => {
           stopWheelAnim()
-          beginInteraction()
+          hideEdgeHover()
+        }}
+        onPanning={(ref) => {
+          if (ref.instance?.panGesture?.isDrag) {
+            beginInteraction()
+          }
         }}
         onPanningStop={() => {
-          scheduleEndInteraction(60)
+          if (isInteractingRef.current) {
+            scheduleEndInteraction(60)
+          }
         }}
         onInit={(ref) => {
           transformStateRef.current = { ...ref.state }

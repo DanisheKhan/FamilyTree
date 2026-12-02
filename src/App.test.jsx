@@ -234,11 +234,21 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     const statusBox = screen.getByRole('status')
     expect(within(statusBox).getByText('Abdul Khan & Rahima Khan')).toBeInTheDocument()
     expect(within(statusBox).getByText('Widowed Union')).toBeInTheDocument()
+
+    // Toggling minimap and zoom buttons works cleanly without runtime errors
+    const minimapBtn = screen.getByRole('button', { name: 'Toggle minimap' })
+    fireEvent.click(minimapBtn)
+    expect(minimapBtn.className).toContain('bg-primary')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    fireEvent.click(screen.getByTitle('Reset zoom to 100%'))
+    expect(screen.getByTitle('Reset zoom to 100%')).toBeInTheDocument()
   })
 
   it('opens full portrait lightbox when clicking on a person photo thumbnail', () => {
     renderAt('/', 'guest')
     const photoBtn = screen.getByRole('button', { name: 'View photo of Abdul Khan' })
+    fireEvent.mouseDown(photoBtn)
+    fireEvent.mouseUp(photoBtn)
     fireEvent.click(photoBtn)
     const dialog = screen.getByRole('dialog', { name: 'Photo of Abdul Khan' })
     expect(dialog).toBeInTheDocument()
