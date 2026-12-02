@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
+import { PhotoLightboxProvider } from './components/ui/PhotoLightbox'
 import { ExportPage } from './features/admin/ExportPage'
 import { MembersPage } from './features/admin/MembersPage'
 import { LoginPage } from './features/auth/LoginPage'
@@ -12,56 +13,58 @@ import { TreeViewProvider } from './features/tree/TreeViewContext'
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-
-      <Route
-        element={
-          <TreeViewProvider>
-            <AppShell />
-          </TreeViewProvider>
-        }
-      >
-        <Route path="/" element={<TreePage />} />
-        <Route path="/people" element={<PeopleListPage />} />
-        <Route path="/people/:id" element={<PersonProfilePage />} />
+    <PhotoLightboxProvider>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
 
         <Route
-          path="/people/new"
           element={
-            <ProtectedRoute allowedRoles={['editor', 'admin']}>
-              <PersonFormPage />
-            </ProtectedRoute>
+            <TreeViewProvider>
+              <AppShell />
+            </TreeViewProvider>
           }
-        />
-        <Route
-          path="/people/:id/edit"
-          element={
-            <ProtectedRoute allowedRoles={['editor', 'admin']}>
-              <PersonFormPage />
-            </ProtectedRoute>
-          }
-        />
+        >
+          <Route path="/" element={<TreePage />} />
+          <Route path="/people" element={<PeopleListPage />} />
+          <Route path="/people/:id" element={<PersonProfilePage />} />
 
-        <Route
-          path="/admin/members"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <MembersPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/export"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <ExportPage />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/people/new"
+            element={
+              <ProtectedRoute allowedRoles={['editor', 'admin']}>
+                <PersonFormPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/people/:id/edit"
+            element={
+              <ProtectedRoute allowedRoles={['editor', 'admin']}>
+                <PersonFormPage />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+          <Route
+            path="/admin/members"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <MembersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/export"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <ExportPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </PhotoLightboxProvider>
   )
 }

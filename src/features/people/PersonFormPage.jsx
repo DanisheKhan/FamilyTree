@@ -347,7 +347,7 @@ export function PersonFormPage() {
               <img
                 src={photoPreview}
                 alt="Portrait preview"
-                className="h-16 w-16 rounded-2xl border border-border object-cover shadow-xs"
+                className="h-16 w-16 rounded-2xl border border-border object-cover object-top shadow-xs"
               />
             ) : removeExistingPhoto ? (
               <Avatar
@@ -366,7 +366,7 @@ export function PersonFormPage() {
             <div className="min-w-0 flex-1">
               <p className="eyebrow">PORTRAIT PHOTO</p>
               <p className="mt-0.5 text-xs text-text-muted">
-                Upload an ancestor or family portrait (JPG, PNG, WebP, or GIF up to 5 MB).
+                Upload an ancestor or family portrait (JPG, PNG, WebP, or GIF — compressed under 300 KB before upload).
               </p>
               <input
                 ref={photoInputRef}

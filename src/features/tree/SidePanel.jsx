@@ -77,7 +77,7 @@ export function SidePanel({
       <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 pt-3 pb-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="relative shrink-0">
-            <Avatar person={person} size="md" showStatusDot />
+            <Avatar person={person} size="lg" showStatusDot previewOnClick />
             {canEdit && onOpenPhotoModal ? (
               <button
                 type="button"

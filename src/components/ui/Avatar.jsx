@@ -1,12 +1,15 @@
 import { useState } from 'react'
+import { ZoomIn } from 'lucide-react'
 import { getFullName, getInitials } from '../../lib/format'
 import { getPersonPhotoUrl } from '../../lib/storage'
+import { usePhotoLightbox } from './photoLightboxContext'
 
 export function Avatar({
   person,
   name,
   size = 'md',
   showStatusDot = false,
+  previewOnClick = false,
   className = '',
 }) {
   const label = name || (person ? getFullName(person) : '?')
@@ -15,15 +18,18 @@ export function Avatar({
   const isDeceased = person && person.is_living === false
   const photoUrl = getPersonPhotoUrl(person?.photo_path)
   const [failedUrl, setFailedUrl] = useState('')
+  const lightbox = usePhotoLightbox()
 
   const showImage = Boolean(photoUrl && failedUrl !== photoUrl)
+  const canPreview = Boolean(previewOnClick && showImage && lightbox && person)
 
   const sizes = {
     xs: 'h-7 w-7 text-[11px]',
     sm: 'h-8 w-8 text-xs',
     md: 'h-10 w-10 text-xs',
+    card: 'h-12 w-12 text-sm',
     lg: 'h-14 w-14 text-base',
-    xl: 'h-16 w-16 text-lg',
+    xl: 'h-20 w-20 text-lg',
   }
 
   const paletteStyle = isDeceased
@@ -36,31 +42,62 @@ export function Avatar({
         color: isFemale ? 'var(--female-text)' : 'var(--male-text)',
       }
 
-  return (
-    <div
-      style={showImage ? undefined : paletteStyle}
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-xl border border-border/80 font-mono font-semibold ${
-        sizes[size] || sizes.md
-      } ${className}`}
-      aria-hidden={!showImage}
-    >
+  const innerContent = (
+    <>
       {showImage ? (
         <img
           src={photoUrl}
           alt={label}
           onError={() => setFailedUrl(photoUrl)}
-          className="h-full w-full rounded-[11px] object-cover"
+          className="h-full w-full rounded-[11px] object-cover object-top"
         />
       ) : (
         initials
       )}
+      {canPreview ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[11px] bg-primary/45 text-white opacity-0 transition-opacity duration-150 group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100"
+        >
+          <ZoomIn className="h-3.5 w-3.5 drop-shadow" />
+        </span>
+      ) : null}
       {showStatusDot && person ? (
         <span
-          className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface ${
+          className={`pointer-events-none absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface ${
             person.is_living ? 'bg-accent' : 'bg-text-muted/60'
           }`}
         />
       ) : null}
+    </>
+  )
+
+  const sharedClasses = `relative inline-flex shrink-0 items-center justify-center rounded-xl border border-border/80 font-mono font-semibold ${
+    sizes[size] || sizes.md
+  } ${className}`
+
+  if (canPreview) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          lightbox.openPhoto(person)
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        title={`View ${label}'s photo`}
+        aria-label={`View photo of ${label}`}
+        className={`${sharedClasses} group/avatar cursor-zoom-in transition-[box-shadow,transform] duration-150 hover:ring-2 hover:ring-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      >
+        {innerContent}
+      </button>
+    )
+  }
+
+  return (
+    <div style={showImage ? undefined : paletteStyle} className={sharedClasses} aria-hidden={!showImage}>
+      {innerContent}
     </div>
   )
 }

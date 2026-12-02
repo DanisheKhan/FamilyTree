@@ -8,7 +8,7 @@ import { AppRoutes } from './routes'
 
 const { testPersons, testUnions, testLinks } = vi.hoisted(() => ({
   testPersons: [
-    { id: 'abdul', first_name: 'Abdul', last_name: 'Khan', nickname: 'Dada Jaan', gender: 'male', birth_date: '1930-01-01', birth_precision: 'year', death_date: '2002-05-14', is_living: false, birth_place: 'Peshawar', current_city: null, occupation: 'Engineer' },
+    { id: 'abdul', first_name: 'Abdul', last_name: 'Khan', nickname: 'Dada Jaan', gender: 'male', birth_date: '1930-01-01', birth_precision: 'year', death_date: '2002-05-14', is_living: false, birth_place: 'Peshawar', current_city: null, occupation: 'Engineer', photo_path: 'https://example.com/abdul.jpg' },
     { id: 'rahima', first_name: 'Rahima', last_name: 'Khan', nickname: null, gender: 'female', birth_date: '1935-01-01', birth_precision: 'year', death_date: '2008-11-02', is_living: false, birth_place: 'Peshawar', current_city: null, occupation: null },
     { id: 'yusuf', first_name: 'Yusuf', last_name: 'Khan', nickname: null, gender: 'male', birth_date: '1953-06-15', birth_precision: 'day', death_date: null, is_living: true, birth_place: 'Peshawar', current_city: 'Islamabad', occupation: 'Physician' },
     { id: 'ismail', first_name: 'Ismail', last_name: 'Khan', nickname: null, gender: 'male', birth_date: '1956-09-01', birth_precision: 'month', death_date: null, is_living: true, birth_place: 'Peshawar', current_city: 'Karachi', occupation: 'Architect' },
@@ -233,5 +233,19 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     const statusBox = screen.getByRole('status')
     expect(within(statusBox).getByText('Abdul Khan & Rahima Khan')).toBeInTheDocument()
     expect(within(statusBox).getByText('Widowed Union')).toBeInTheDocument()
+  })
+
+  it('opens full portrait lightbox when clicking on a person photo thumbnail', () => {
+    renderAt('/', 'guest')
+    const photoBtn = screen.getByRole('button', { name: 'View photo of Abdul Khan' })
+    fireEvent.click(photoBtn)
+    const dialog = screen.getByRole('dialog', { name: 'Photo of Abdul Khan' })
+    expect(dialog).toBeInTheDocument()
+    expect(within(dialog).getByRole('img', { name: 'Abdul Khan' })).toHaveAttribute(
+      'src',
+      'https://example.com/abdul.jpg',
+    )
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close photo viewer' }))
+    expect(screen.queryByRole('dialog', { name: 'Photo of Abdul Khan' })).not.toBeInTheDocument()
   })
 })

@@ -106,7 +106,7 @@ export function PeopleListPage() {
         const gen = generationByPersonId.get(person.id)
         return (
           <div className="flex items-center gap-3">
-            <Avatar person={person} size="sm" showStatusDot />
+            <Avatar person={person} size="sm" showStatusDot previewOnClick />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-medium text-text">{getFullName(person)}</span>
@@ -413,7 +413,7 @@ export function PeopleListPage() {
                           to={`/people/${person.id}`}
                           className="flex min-w-0 flex-1 items-center gap-3"
                         >
-                          <Avatar person={person} size="md" showStatusDot />
+                          <Avatar person={person} size="md" showStatusDot previewOnClick />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span className="truncate font-semibold text-text">

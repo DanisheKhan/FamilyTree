@@ -234,7 +234,7 @@ export function PersonProfilePage() {
         <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
           <div className="flex items-start gap-4">
             <div className="relative shrink-0">
-              <Avatar person={person} size="lg" showStatusDot />
+              <Avatar person={person} size="xl" showStatusDot previewOnClick />
               {canEdit ? (
                 <button
                   type="button"

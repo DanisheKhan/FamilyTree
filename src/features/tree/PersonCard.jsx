@@ -127,9 +127,7 @@ export function PersonCard({
         </div>
       </div>
 
-      <button
-        type="button"
-        aria-label={ariaParts.join(', ')}
+      <div
         onClick={(e) => {
           e.stopPropagation()
           onSelect?.(card)
@@ -141,18 +139,26 @@ export function PersonCard({
         style={{
           boxShadow: selected || isCenter ? 'var(--shadow-card-hover)' : 'var(--shadow-card)',
         }}
-        className={`relative flex h-full w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl pr-3.5 pl-5 text-left transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${borderClasses}`}
+        className={`relative flex h-full w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl pr-3.5 pl-4 text-left transition-[border-color,box-shadow] duration-150 ${borderClasses}`}
       >
         {/* Inset rounded gender accent pill (never clipped by card corner radius) */}
         <span
           aria-hidden="true"
-          className="absolute top-2.5 bottom-2.5 left-2 z-10 w-[3.5px] rounded-full"
+          className="absolute top-2.5 bottom-2.5 left-1.5 z-10 w-[3.5px] rounded-full"
           style={{ backgroundColor: isFemale ? 'var(--female-bar)' : 'var(--male-bar)' }}
         />
 
-        <Avatar person={person} size="md" showStatusDot />
+        <Avatar person={person} size="card" showStatusDot previewOnClick />
 
-        <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          aria-label={ariaParts.join(', ')}
+          onClick={(e) => {
+            e.stopPropagation()
+            onSelect?.(card)
+          }}
+          className="flex h-full min-w-0 flex-1 cursor-pointer flex-col justify-center text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
           <div className="flex items-center justify-between gap-1.5">
             <span
               className={`truncate ${
@@ -203,8 +209,8 @@ export function PersonCard({
               {detailedSubline}
             </div>
           ) : null}
-        </div>
-      </button>
+        </button>
+      </div>
     </div>
   )
 }

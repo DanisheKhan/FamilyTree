@@ -5,8 +5,16 @@ import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
 import { getFullName } from '../../lib/format'
-import { removePersonPhoto, uploadPersonPhoto } from '../../lib/storage'
+import { MAX_COMPRESSED_KB, removePersonPhoto, uploadPersonPhoto } from '../../lib/storage'
 import { usePersonMutations } from './usePersonMutations'
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return ''
+  if (bytes < 1024) return `${bytes} B`
+  const kb = bytes / 1024
+  if (kb < 1024) return `${Math.round(kb)} KB`
+  return `${(kb / 1024).toFixed(2)} MB`
+}
 
 export function PersonPhotoModal({ open, onClose, person }) {
   const { toast } = useToast()
@@ -15,6 +23,7 @@ export function PersonPhotoModal({ open, onClose, person }) {
   const [selectedFile, setSelectedFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [saving, setSaving] = useState(false)
+  const [progress, setProgress] = useState(null)
 
   if (!person) return null
 
@@ -30,15 +39,19 @@ export function PersonPhotoModal({ open, onClose, person }) {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setSelectedFile(null)
     setPreviewUrl('')
+    setProgress(null)
     onClose?.()
   }
 
   const handleUpload = async () => {
     if (!selectedFile) return
     setSaving(true)
+    setProgress(0)
     try {
       const oldPath = person.photo_path
-      const nextPath = await uploadPersonPhoto(person.id, selectedFile)
+      const nextPath = await uploadPersonPhoto(person.id, selectedFile, {
+        onProgress: (pct) => setProgress(Math.round(pct)),
+      })
       await updatePerson.mutateAsync({
         id: person.id,
         values: { photo_path: nextPath },
@@ -46,16 +59,20 @@ export function PersonPhotoModal({ open, onClose, person }) {
       if (oldPath && oldPath !== nextPath) {
         removePersonPhoto(oldPath).catch(() => {})
       }
-      toast({ title: 'Photo updated', description: getFullName(person) })
+      toast({
+        title: 'Photo updated',
+        description: `${getFullName(person)} (compressed under ${MAX_COMPRESSED_KB} KB)`,
+      })
       handleResetAndClose()
     } catch (err) {
       toast({
         tone: 'error',
         title: 'Photo upload failed',
-        description: err.message || 'Check file type, size (max 5 MB), and permissions.',
+        description: err.message || 'Check file type and permissions.',
       })
     } finally {
       setSaving(false)
+      setProgress(null)
     }
   }
 
@@ -88,7 +105,7 @@ export function PersonPhotoModal({ open, onClose, person }) {
       onClose={handleResetAndClose}
       maxWidth="max-w-md"
       title={`Portrait for ${getFullName(person)}`}
-      subtitle="Upload a portrait photo (JPG, PNG, WebP, or GIF up to 5 MB)."
+      subtitle={`Upload JPG, PNG, WebP, or GIF — automatically compressed under ${MAX_COMPRESSED_KB} KB.`}
     >
       <div className="space-y-5">
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-surface-muted/40 p-6">
@@ -96,7 +113,7 @@ export function PersonPhotoModal({ open, onClose, person }) {
             <img
               src={previewUrl}
               alt={getFullName(person)}
-              className="h-24 w-24 rounded-2xl border border-border object-cover shadow-xs"
+              className="h-24 w-24 rounded-2xl border border-border object-cover object-top shadow-xs"
             />
           ) : (
             <Avatar person={person} size="xl" className="!h-24 !w-24 !rounded-2xl !text-xl" />
@@ -138,8 +155,9 @@ export function PersonPhotoModal({ open, onClose, person }) {
           </div>
 
           {selectedFile ? (
-            <p className="text-xs text-text-muted">
-              Selected: <span className="font-medium text-text">{selectedFile.name}</span>
+            <p className="text-center text-xs text-text-muted">
+              Selected: <span className="font-medium text-text">{selectedFile.name}</span>{' '}
+              ({formatFileSize(selectedFile.size)}) · Compressed under {MAX_COMPRESSED_KB} KB on save
             </p>
           ) : null}
         </div>
@@ -150,7 +168,13 @@ export function PersonPhotoModal({ open, onClose, person }) {
           </Button>
           <Button onClick={handleUpload} disabled={!selectedFile || saving}>
             <Camera className="h-4 w-4" />
-            <span>{saving ? 'Uploading...' : 'Save Photo'}</span>
+            <span>
+              {saving
+                ? progress != null && progress < 100
+                  ? `Compressing (${progress}%)...`
+                  : 'Uploading...'
+                : 'Save Photo'}
+            </span>
           </Button>
         </div>
       </div>
