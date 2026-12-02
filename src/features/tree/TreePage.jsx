@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, Expand, GitFork, Layers, RotateCcw } from 'lucide-react'
 import { PersonPicker } from '../../components/PersonPicker'
 import { EmptyState } from '../../components/ui/Avatar'
+import { getFullName } from '../../lib/format'
 import { useSession } from '../auth/useSession'
 import { useLanguage } from '../i18n/useLanguage'
+import { PersonFormEditor } from '../people/PersonFormPage'
 import { PersonPhotoModal } from '../people/PersonPhotoModal'
 import { SidePanel } from './SidePanel'
 import { TreeCanvas } from './TreeCanvas'
@@ -105,7 +107,6 @@ export function TreePage() {
     collapsedIds,
     maxDepth,
     selectedPerson,
-    setRootPersonId,
     setHoveredPersonId,
     setMaxDepth,
     toggleCollapseHost,
@@ -118,45 +119,46 @@ export function TreePage() {
     handleSelectCard,
     handleDoubleClickCard,
     registerControls,
-    openRelationFinder,
-    openRelativesDirectory,
     openGuide,
   } = useTreeView()
 
   const [relModal, setRelModal] = useState(null)
+  const [quickLinkState, setQuickLinkState] = useState(null)
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !relModal && activeSelectedId) {
-        selectPerson('')
+      if (e.key === 'Escape' && !relModal) {
+        if (quickLinkState) {
+          setQuickLinkState(null)
+        } else if (activeSelectedId) {
+          selectPerson('')
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [relModal, activeSelectedId, selectPerson])
+  }, [relModal, quickLinkState, activeSelectedId, selectPerson])
 
-  const openQuickLinkPage = useCallback(
-    (relationType, personId) => {
-      const params = new URLSearchParams({
-        relation: relationType,
-        relativeId: personId,
-        from: 'tree',
-      })
-      if (viewMode === 'focus' && activeFocusId) {
-        params.set('focus', activeFocusId)
-      }
-      navigate(`/people/new?${params.toString()}`)
-    },
-    [viewMode, activeFocusId, navigate],
-  )
+  const openQuickLinkPanel = useCallback((relationType, personId) => {
+    if (!personId) return
+    setQuickLinkState({ personId, relation: relationType })
+  }, [])
 
   const handleFocusPerson = useCallback((pid) => switchToFocus(pid), [switchToFocus])
   const handleOpenProfile = useCallback((pid) => navigate(`/people/${pid}`), [navigate])
   const handleOpenPhoto = useCallback((pid) => setRelModal({ type: 'photo', personId: pid }), [])
-  const handleQuickAdd = useCallback((pid) => openQuickLinkPage('child', pid), [openQuickLinkPage])
+  const handleQuickAdd = useCallback((pid) => openQuickLinkPanel('child', pid), [openQuickLinkPanel])
   const handleClearSelection = useCallback(() => {
+    setQuickLinkState(null)
     if (activeSelectedId) selectPerson('')
   }, [activeSelectedId, selectPerson])
+  const handleCardSelect = useCallback(
+    (card) => {
+      setQuickLinkState(null)
+      handleSelectCard(card)
+    },
+    [handleSelectCard],
+  )
 
   if (error) {
     return (
@@ -175,6 +177,9 @@ export function TreePage() {
     (activeRootId !== defaultRootId || collapsedIds.size > 0 || maxDepth !== null)
 
   const modalTargetPerson = relModal?.personId ? graph.personById.get(relModal.personId) : selectedPerson
+  const quickLinkPerson =
+    canEdit && quickLinkState?.personId ? graph.personById.get(quickLinkState.personId) : null
+  const hasDrawerOpen = Boolean(selectedPerson || quickLinkPerson)
 
   return (
     <div className="relative flex flex-1 min-h-0 flex-col">
@@ -184,7 +189,7 @@ export function TreePage() {
       {!isLoading && persons.length > 0 ? (
         <div
           className={`pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center gap-2 transition-all duration-200 ${
-            selectedPerson ? 'lg:pr-[376px]' : ''
+            hasDrawerOpen ? 'lg:pr-[376px]' : ''
           }`}
         >
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface p-1.5 shadow-sm sm:flex-nowrap">
@@ -217,25 +222,22 @@ export function TreePage() {
               </button>
             </div>
 
-            <div className="w-44 shrink-0 sm:w-48">
-              <PersonPicker
-                compact
-                allowClear={false}
-                prefixLabel={viewMode === 'descendants' ? t('rootPrefix') : t('focusPrefix')}
-                persons={persons}
-                graph={graph}
-                value={viewMode === 'descendants' ? activeRootId : activeFocusId}
-                onChange={(nextId) => {
-                  if (!nextId) return
-                  if (viewMode === 'descendants') {
-                    setRootPersonId(nextId)
-                  } else {
-                    switchToFocus(nextId)
-                  }
-                }}
-                placeholder={t('selectMember')}
-              />
-            </div>
+            {viewMode === 'focus' ? (
+              <div className="w-44 shrink-0 sm:w-48">
+                <PersonPicker
+                  compact
+                  allowClear={false}
+                  prefixLabel={t('focusPrefix')}
+                  persons={persons}
+                  graph={graph}
+                  value={activeFocusId}
+                  onChange={(nextId) => {
+                    if (nextId) switchToFocus(nextId)
+                  }}
+                  placeholder={t('selectMember')}
+                />
+              </div>
+            ) : null}
 
             {viewMode === 'descendants' && generationsCount > 2 ? (
               <DepthSelector
@@ -299,8 +301,8 @@ export function TreePage() {
             lineageTrace={lineageTrace}
             generationByPersonId={generationByPersonId}
             canEdit={canEdit}
-            hasInspectorOpen={Boolean(selectedPerson)}
-            onSelectCard={handleSelectCard}
+            hasInspectorOpen={hasDrawerOpen}
+            onSelectCard={handleCardSelect}
             onDoubleClickCard={handleDoubleClickCard}
             onHoverPerson={setHoveredPersonId}
             onFocusPerson={handleFocusPerson}
@@ -313,27 +315,52 @@ export function TreePage() {
             registerControls={registerControls}
           />
 
-          {/* Slide-over Inspector Drawer */}
-          {selectedPerson ? (
+          {/* Slide-over Inspector / Inline Quick-Add Drawer */}
+          {hasDrawerOpen ? (
             <div className="fixed inset-x-0 bottom-0 z-30 h-[62vh] max-h-[540px] lg:absolute lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:max-h-none lg:w-[360px]">
-              <SidePanel
-                key={selectedPerson.id}
-                person={selectedPerson}
-                graph={graph}
-                generation={generationByPersonId.get(selectedPerson.id)}
-                viewMode={viewMode}
-                isFocusCenter={viewMode === 'focus' && activeFocusId === selectedPerson.id}
-                canEdit={canEdit}
-                onClose={() => selectPerson('')}
-                onLocate={() => locatePerson(selectedPerson.id)}
-                onSelectPerson={(pid) => selectPerson(pid)}
-                onSetFocusCenter={(pid) => switchToFocus(pid)}
-                onBackToDescendants={switchToDescendants}
-                onCompareRelation={(pid) => openRelationFinder(pid)}
-                onOpenRelatives={(pid) => openRelativesDirectory(pid)}
-                onOpenRelModal={(type) => openQuickLinkPage(type, selectedPerson.id)}
-                onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
-              />
+              {quickLinkPerson && quickLinkState ? (
+                <aside
+                  aria-label={`Add relative for ${getFullName(quickLinkPerson)}`}
+                  className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface/98 shadow-2xl backdrop-blur-sm lg:rounded-2xl"
+                >
+                  <div className="flex justify-center pt-2 lg:hidden" aria-hidden="true">
+                    <span className="h-1 w-10 rounded-full bg-border" />
+                  </div>
+                  <PersonFormEditor
+                    key={`panel:${quickLinkState.relation}:${quickLinkPerson.id}`}
+                    embedded
+                    isEditing={false}
+                    quickRelation={quickLinkState.relation}
+                    relativeId={quickLinkPerson.id}
+                    relativePerson={quickLinkPerson}
+                    originPage="tree"
+                    originFocusId={viewMode === 'focus' ? activeFocusId : ''}
+                    persons={persons}
+                    graph={graph}
+                    onSwitchRelation={(nextRel) =>
+                      setQuickLinkState((prev) => (prev ? { ...prev, relation: nextRel } : prev))
+                    }
+                    onCancel={() => setQuickLinkState(null)}
+                    onSaved={() => setQuickLinkState(null)}
+                  />
+                </aside>
+              ) : selectedPerson ? (
+                <SidePanel
+                  key={selectedPerson.id}
+                  person={selectedPerson}
+                  graph={graph}
+                  generation={generationByPersonId.get(selectedPerson.id)}
+                  canEdit={canEdit}
+                  onClose={() => selectPerson('')}
+                  onLocate={() => locatePerson(selectedPerson.id)}
+                  onSelectPerson={(pid) => {
+                    setQuickLinkState(null)
+                    selectPerson(pid)
+                  }}
+                  onOpenRelModal={(type) => openQuickLinkPanel(type, selectedPerson.id)}
+                  onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
+                />
+              ) : null}
             </div>
           ) : null}
         </div>

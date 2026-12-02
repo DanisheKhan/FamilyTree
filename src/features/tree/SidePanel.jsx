@@ -1,17 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowLeftRight,
   Camera,
-  Crosshair,
   ExternalLink,
-  GitFork,
   Heart,
+  LocateFixed,
   Pencil,
   Plus,
   UserPlus,
   Users,
-  UsersRound,
   X,
 } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
@@ -44,20 +41,25 @@ function RelativeMiniRow({ person, badge, onClick }) {
   )
 }
 
+function RelativeGroup({ title, isUrdu, children }) {
+  return (
+    <div>
+      <p className={`eyebrow px-1 text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+        {title}
+      </p>
+      <div className="mt-1 space-y-0.5">{children}</div>
+    </div>
+  )
+}
+
 export function SidePanel({
   person,
   graph,
   generation,
-  viewMode,
-  isFocusCenter = false,
   canEdit,
   onClose,
   onLocate,
-  onSetFocusCenter,
-  onBackToDescendants,
   onSelectPerson,
-  onCompareRelation,
-  onOpenRelatives,
   onOpenRelModal,
   onOpenPhotoModal,
 }) {
@@ -78,6 +80,58 @@ export function SidePanel({
     rels.siblings.length +
     rels.unclesAunts.length +
     rels.grandparents.length
+
+  const parentsSection =
+    rels.parents.length > 0 ? (
+      <RelativeGroup title={t('parents')} isUrdu={isUrdu}>
+        {rels.parents.map((p) => (
+          <RelativeMiniRow
+            key={p.parentId}
+            person={p.person}
+            onClick={() => onSelectPerson?.(p.parentId)}
+            badge={
+              <div className="flex shrink-0 items-center gap-1">
+                <CulturalRelationBadge
+                  relation={relationByPersonId.get(p.parentId)}
+                  compact
+                />
+                {p.kind !== 'biological' ? (
+                  <Badge tone="warning" className={`text-[10px] capitalize ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
+                    {translateLineageKind(language, p.kind)}
+                  </Badge>
+                ) : null}
+              </div>
+            }
+          />
+        ))}
+      </RelativeGroup>
+    ) : null
+
+  const spousesSection =
+    rels.spouses.length > 0 ? (
+      <RelativeGroup title={t('spouses')} isUrdu={isUrdu}>
+        {rels.spouses.map((sp) => (
+          <RelativeMiniRow
+            key={sp.union.id}
+            person={sp.person}
+            onClick={() => onSelectPerson?.(sp.spouseId)}
+            badge={
+              <div className="flex shrink-0 items-center gap-1">
+                <CulturalRelationBadge
+                  relation={relationByPersonId.get(sp.spouseId)}
+                  compact
+                />
+                {sp.bloodRelation ? (
+                  <Badge tone="warning" className={`text-[10px] ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
+                    {translateBloodLabel(language, sp.bloodRelation)}
+                  </Badge>
+                ) : null}
+              </div>
+            }
+          />
+        ))}
+      </RelativeGroup>
+    ) : null
 
   return (
     <aside
@@ -141,7 +195,7 @@ export function SidePanel({
               title="Center on tree"
               className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
             >
-              <Crosshair className="h-4 w-4" />
+              <LocateFixed className="h-4 w-4" />
             </button>
           ) : null}
           <button
@@ -155,54 +209,34 @@ export function SidePanel({
         </div>
       </div>
 
-      {/* Editor Quick-Add Bar directly on the Tree */}
+      {/* Editor Quick-Link Bar directly on the Tree */}
       {canEdit ? (
-        <div className="shrink-0 border-b border-border bg-surface-muted/40 px-4 py-2.5">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className={`eyebrow text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
-              {t('quickLink')}
-            </span>
-            <Link
-              to={`/people/${person.id}/edit`}
-              className={`inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline ${isUrdu ? 'font-urdu text-xs' : ''}`}
-            >
-              <Pencil className="h-3 w-3" />
-              <span>{t('editBio')}</span>
-            </Link>
-          </div>
+        <div className="shrink-0 border-b border-border bg-surface-muted/35 px-4 py-2.5">
+          <p className={`eyebrow text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+            {t('quickLink')}
+          </p>
           <div className="mt-2 grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => onOpenRelModal?.('child')}
-              className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2 text-xs font-medium text-text hover:border-primary/40 hover:bg-surface-muted ${isUrdu ? 'font-urdu text-[12px] leading-[1.35]' : ''}`}
-            >
-              <UserPlus className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>{t('child')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenRelModal?.('spouse')}
-              className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2 text-xs font-medium text-text hover:border-primary/40 hover:bg-surface-muted ${isUrdu ? 'font-urdu text-[12px] leading-[1.35]' : ''}`}
-            >
-              <Heart className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>{t('spouse')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenRelModal?.('parent')}
-              className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2 text-xs font-medium text-text hover:border-primary/40 hover:bg-surface-muted ${isUrdu ? 'font-urdu text-[12px] leading-[1.35]' : ''}`}
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>{t('parent')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenRelModal?.('sibling')}
-              className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2 text-xs font-medium text-text hover:border-primary/40 hover:bg-surface-muted ${isUrdu ? 'font-urdu text-[12px] leading-[1.35]' : ''}`}
-            >
-              <Users className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>{t('sibling')}</span>
-            </button>
+            {[
+              { type: 'child', icon: UserPlus, label: t('child') },
+              { type: 'spouse', icon: Heart, label: t('spouse') },
+              { type: 'parent', icon: Plus, label: t('parent') },
+              { type: 'sibling', icon: Users, label: t('sibling') },
+            ].map((item) => {
+              const Icon = item.icon
+              return (
+                <button
+                  key={item.type}
+                  type="button"
+                  onClick={() => onOpenRelModal?.(item.type)}
+                  className={`inline-flex h-8.5 cursor-pointer items-center justify-start gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-primary/45 hover:bg-surface-muted/70 ${isUrdu ? 'font-urdu text-[12px] leading-[1.35]' : ''}`}
+                >
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <Icon className="h-3 w-3" />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
       ) : null}
@@ -294,131 +328,17 @@ export function SidePanel({
             ) : null}
 
             {/* Compact family highlights in Overview for quick one-tap navigation */}
-            {rels.spouses.length > 0 || rels.parents.length > 0 ? (
+            {parentsSection || spousesSection ? (
               <div className="space-y-3">
-                {rels.parents.length > 0 ? (
-                  <div>
-                    <p className={`eyebrow px-1 ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
-                      {t('parents')}
-                    </p>
-                    <div className="mt-1 space-y-0.5">
-                      {rels.parents.map((p) => (
-                        <RelativeMiniRow
-                          key={p.parentId}
-                          person={p.person}
-                          onClick={() => onSelectPerson?.(p.parentId)}
-                          badge={
-                            <div className="flex shrink-0 items-center gap-1">
-                              <CulturalRelationBadge
-                                relation={relationByPersonId.get(p.parentId)}
-                                compact
-                              />
-                              {p.kind !== 'biological' ? (
-                                <Badge tone="warning" className={`text-[10px] capitalize ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
-                                  {translateLineageKind(language, p.kind)}
-                                </Badge>
-                              ) : null}
-                            </div>
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                {rels.spouses.length > 0 ? (
-                  <div>
-                    <p className={`eyebrow px-1 ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
-                      {t('spouses')}
-                    </p>
-                    <div className="mt-1 space-y-0.5">
-                      {rels.spouses.map((sp) => (
-                        <RelativeMiniRow
-                          key={sp.union.id}
-                          person={sp.person}
-                          onClick={() => onSelectPerson?.(sp.spouseId)}
-                          badge={
-                            <div className="flex shrink-0 items-center gap-1">
-                              <CulturalRelationBadge
-                                relation={relationByPersonId.get(sp.spouseId)}
-                                compact
-                              />
-                              {sp.bloodRelation ? (
-                                <Badge tone="warning" className={`text-[10px] ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
-                                  {translateBloodLabel(language, sp.bloodRelation)}
-                                </Badge>
-                              ) : null}
-                            </div>
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
+                {parentsSection}
+                {spousesSection}
               </div>
             ) : null}
           </>
         ) : (
           <div className="space-y-4">
-            {rels.parents.length > 0 ? (
-              <div>
-                <p className={`eyebrow px-1 ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
-                  {t('parents')}
-                </p>
-                <div className="mt-1 space-y-0.5">
-                  {rels.parents.map((p) => (
-                    <RelativeMiniRow
-                      key={p.parentId}
-                      person={p.person}
-                      onClick={() => onSelectPerson?.(p.parentId)}
-                      badge={
-                        <div className="flex shrink-0 items-center gap-1">
-                          <CulturalRelationBadge
-                            relation={relationByPersonId.get(p.parentId)}
-                            compact
-                          />
-                          {p.kind !== 'biological' ? (
-                            <Badge tone="warning" className="text-[10px] capitalize">
-                              {p.kind}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {rels.spouses.length > 0 ? (
-              <div>
-                <p className={`eyebrow px-1 ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
-                  {t('spouses')}
-                </p>
-                <div className="mt-1 space-y-0.5">
-                  {rels.spouses.map((sp) => (
-                    <RelativeMiniRow
-                      key={sp.union.id}
-                      person={sp.person}
-                      onClick={() => onSelectPerson?.(sp.spouseId)}
-                      badge={
-                        <div className="flex shrink-0 items-center gap-1">
-                          <CulturalRelationBadge
-                            relation={relationByPersonId.get(sp.spouseId)}
-                            compact
-                          />
-                          {sp.bloodRelation ? (
-                            <Badge tone="warning" className="text-[10px]">
-                              {sp.bloodRelation}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
+            {parentsSection}
+            {spousesSection}
 
             {rels.childrenByUnion.length > 0 ? (
               <div>
@@ -545,21 +465,30 @@ export function SidePanel({
       </div>
 
       {/* Footer Actions */}
-      <div className="shrink-0 space-y-2 border-t border-border bg-surface px-4 py-3">
-        {onOpenRelatives ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            onClick={() => onOpenRelatives(person.id)}
-          >
-            <UsersRound className="h-3.5 w-3.5 text-primary" />
-            <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
-              {t('allRelativesBtn')}
-            </span>
-          </Button>
-        ) : null}
-        <div className="grid grid-cols-2 gap-2">
+      <div className="shrink-0 border-t border-border bg-surface px-4 py-3">
+        {canEdit ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Link to={`/people/${person.id}/edit`} className="block">
+              <Button
+                className="w-full shadow-sm ring-2 ring-primary/15"
+                size="sm"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {t('editBio')}
+                </span>
+              </Button>
+            </Link>
+            <Link to={`/people/${person.id}`} className="block">
+              <Button variant="secondary" className="w-full" size="sm">
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {t('viewProfile')}
+                </span>
+              </Button>
+            </Link>
+          </div>
+        ) : (
           <Link to={`/people/${person.id}`} className="block">
             <Button className="w-full" size="sm">
               <ExternalLink className="h-3.5 w-3.5" />
@@ -568,42 +497,6 @@ export function SidePanel({
               </span>
             </Button>
           </Link>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            onClick={() => onCompareRelation?.(person.id)}
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('compare')}</span>
-          </Button>
-        </div>
-
-        {viewMode === 'focus' && isFocusCenter ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full border border-border/70"
-            onClick={onBackToDescendants}
-          >
-            <GitFork className="h-3.5 w-3.5" />
-            <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
-              {t('backToFullTree')}
-            </span>
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            onClick={() => onSetFocusCenter?.(person.id)}
-          >
-            <Crosshair className="h-3.5 w-3.5" />
-            <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
-              {t('setAsFocus')}
-            </span>
-          </Button>
         )}
       </div>
     </aside>

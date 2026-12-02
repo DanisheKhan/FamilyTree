@@ -262,13 +262,14 @@ export function TreeViewProvider({ children }) {
 
   const switchToDescendants = useCallback(() => {
     setLocalViewMode('descendants')
+    setFocusPersonId('')
     if (searchParams.get('focus')) setSearchParams({})
-  }, [searchParams, setSearchParams, setLocalViewMode])
+  }, [searchParams, setSearchParams, setLocalViewMode, setFocusPersonId])
 
   const switchToFocus = useCallback(
     (personId) => {
       setLocalViewMode('focus')
-      const target = personId || activeFocusId || activeRootId
+      const target = personId || activeSelectedId || activeFocusId || activeRootId
       if (target) {
         setFocusPersonId(target)
         setSelectedPersonId(target)
@@ -276,6 +277,7 @@ export function TreeViewProvider({ children }) {
       }
     },
     [
+      activeSelectedId,
       activeFocusId,
       activeRootId,
       setSearchParams,

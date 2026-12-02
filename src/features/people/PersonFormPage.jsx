@@ -167,7 +167,7 @@ export function PersonFormPage() {
   )
 }
 
-function PersonFormEditor({
+export function PersonFormEditor({
   id,
   isEditing,
   existingPerson,
@@ -180,6 +180,10 @@ function PersonFormEditor({
   setSearchParams,
   persons,
   graph,
+  embedded = false,
+  onSwitchRelation,
+  onCancel,
+  onSaved,
 }) {
   const navigate = useNavigate()
   const { isAdmin } = useSession()
@@ -443,6 +447,10 @@ function PersonFormEditor({
   }, [quickRelation, relativeParents, quickLinkKind, graph.spousesOf])
 
   const switchQuickRelation = (nextRel) => {
+    if (embedded && onSwitchRelation) {
+      onSwitchRelation(nextRel)
+      return
+    }
     const next = new URLSearchParams(searchParams)
     if (nextRel) {
       next.set('relation', nextRel)
@@ -656,6 +664,9 @@ function PersonFormEditor({
         toast({ title: 'Person added', description: getFullName(created) })
         if (saveMode === 'another' && isQuickLinkMode) {
           resetFormForAnother(payload.gender)
+        } else if (embedded && onSaved) {
+          selectReturnedPerson(created.id)
+          onSaved(created.id)
         } else {
           if (originPage === 'tree') selectReturnedPerson(created.id)
           navigate(getSuccessRedirectUrl(created.id, false))
@@ -692,6 +703,9 @@ function PersonFormEditor({
       if (saveMode === 'another') {
         setExistingMatchId('')
         setAlsoRecordSpouse(false)
+      } else if (embedded && onSaved) {
+        selectReturnedPerson(existingMatchId)
+        onSaved(existingMatchId)
       } else {
         if (originPage === 'tree') selectReturnedPerson(existingMatchId)
         navigate(getSuccessRedirectUrl(existingMatchId, true))
@@ -771,55 +785,396 @@ function PersonFormEditor({
   }, [isQuickLinkMode, relativePerson, quickRelation, t])
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={
-          <span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>
-            {isEditing
-              ? t('formEditEyebrow')
-              : isQuickLinkMode
-                ? t('quickLink')
-                : t('formNewEyebrow')}
-          </span>
-        }
-        title={
-          <span className={isUrdu && !isEditing ? 'font-urdu text-3xl' : ''}>
-            {isEditing
-              ? getFullName(existingPerson)
-              : isQuickLinkMode
-                ? quickHeadingTitle
-                : t('addPerson')}
-          </span>
-        }
-        subtitle={
-          <span className={isUrdu ? 'font-urdu text-base' : ''}>
-            {isEditing
-              ? t('formEditSubtitle')
-              : isQuickLinkMode
-                ? quickHeadingSubtitle
-                : t('formAddSubtitle')}
-          </span>
-        }
-        actions={
-          <Link to={backUrl}>
-            <Button variant="secondary">
-              <ArrowLeft className="h-4 w-4" />
-              <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
-                {isEditing || originPage === 'profile'
-                  ? t('backToProfile')
-                  : originPage === 'tree'
-                    ? t('backToTree')
-                    : t('backToPeople')}
-              </span>
-            </Button>
-          </Link>
-        }
-      />
+    <div className={embedded ? 'flex min-h-0 flex-1 flex-col' : 'space-y-6'}>
+      {embedded ? (
+        <>
+          {/* Header matching SidePanel */}
+          <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 pt-3 pb-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              {relativePerson ? (
+                <Avatar person={relativePerson} size="md" showStatusDot />
+              ) : null}
+              <div className="min-w-0">
+                <h2 className={`truncate text-base font-semibold text-text ${isUrdu ? 'font-urdu text-lg' : ''}`}>
+                  {quickHeadingTitle}
+                </h2>
+                {quickHeadingSubtitle ? (
+                  <p className={`mt-0.5 line-clamp-2 text-xs text-text-muted ${isUrdu ? 'font-urdu text-sm' : ''}`}>
+                    {quickHeadingSubtitle}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={onCancel}
+                title={relativePerson ? getFullName(relativePerson) : t('backToTree')}
+                aria-label={`Back to ${relativePerson ? getFullName(relativePerson) : 'inspector'}`}
+                className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onCancel}
+                aria-label="Close quick add panel"
+                className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
 
+          {/* Relation Switcher matching SidePanel Quick Link bar */}
+          <div className="shrink-0 border-b border-border bg-surface-muted/35 px-4 py-2.5">
+            <div className="grid grid-cols-4 gap-1.5">
+              {QUICK_RELATIONS.map((rel) => {
+                const Icon = rel.icon
+                const active = quickRelation === rel.id
+                return (
+                  <button
+                    key={rel.id}
+                    type="button"
+                    onClick={() => switchQuickRelation(rel.id)}
+                    className={`inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 text-[11.5px] font-medium transition-colors ${
+                      active
+                        ? 'border-primary bg-primary text-white shadow-xs'
+                        : 'border-border bg-surface text-text-muted hover:border-primary/40 hover:text-text'
+                    } ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}
+                  >
+                    <Icon className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{t(rel.labelKey)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Segmented Mode Tabs matching SidePanel Overview / Family tabs */}
+          <div className="shrink-0 border-b border-border px-4 py-2" dir={isUrdu ? 'rtl' : 'ltr'}>
+            <div className="grid grid-cols-2 rounded-xl border border-border bg-surface-muted/70 p-0.5">
+              <button
+                type="button"
+                onClick={() => setQuickMode('create')}
+                className={`h-7 cursor-pointer truncate rounded-lg px-2 text-xs font-medium transition-colors ${
+                  isUrdu ? 'font-urdu text-sm leading-none' : ''
+                } ${
+                  quickMode === 'create'
+                    ? 'bg-surface font-semibold text-text shadow-xs'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                {t('quickAddModeCreate')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuickMode('link')}
+                className={`h-7 cursor-pointer truncate rounded-lg px-2 text-xs font-medium transition-colors ${
+                  isUrdu ? 'font-urdu text-sm leading-none' : ''
+                } ${
+                  quickMode === 'link'
+                    ? 'bg-surface font-semibold text-text shadow-xs'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                {t('quickAddModeLink')}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <PageHeader
+          eyebrow={
+            <span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>
+              {isEditing
+                ? t('formEditEyebrow')
+                : isQuickLinkMode
+                  ? t('quickLink')
+                  : t('formNewEyebrow')}
+            </span>
+          }
+          title={
+            <span className={isUrdu && !isEditing ? 'font-urdu text-3xl' : ''}>
+              {isEditing
+                ? getFullName(existingPerson)
+                : isQuickLinkMode
+                  ? quickHeadingTitle
+                  : t('addPerson')}
+            </span>
+          }
+          subtitle={
+            <span className={isUrdu ? 'font-urdu text-base' : ''}>
+              {isEditing
+                ? t('formEditSubtitle')
+                : isQuickLinkMode
+                  ? quickHeadingSubtitle
+                  : t('formAddSubtitle')}
+            </span>
+          }
+          actions={
+            <Link to={backUrl}>
+              <Button variant="secondary">
+                <ArrowLeft className="h-4 w-4" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+                  {isEditing || originPage === 'profile'
+                    ? t('backToProfile')
+                    : originPage === 'tree'
+                      ? t('backToTree')
+                      : t('backToPeople')}
+                </span>
+              </Button>
+            </Link>
+          }
+        />
+      )}
+
+      <div className={embedded ? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5' : 'space-y-6'}>
       {isQuickLinkMode && relativePerson ? (
+        embedded ? (
+          <div className="space-y-3 border-b border-border pb-4" dir={isUrdu ? 'rtl' : 'ltr'}>
+            {quickMode === 'link' ? (
+              <Field
+                label={
+                  <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                    {t('existingPersonLabel')}
+                  </span>
+                }
+                required
+              >
+                <PersonPicker
+                  persons={persons}
+                  graph={graph}
+                  value={existingMatchId}
+                  onChange={setExistingMatchId}
+                  excludeIds={quickExcludeIds}
+                  onCreateNew={(typedName) => {
+                    setValue('first_name', toPascalWordsLive(typedName || ''))
+                    setQuickMode('create')
+                    window.setTimeout(() => setFocus('first_name'), 40)
+                  }}
+                />
+              </Field>
+            ) : null}
+
+            {quickRelation === 'child' ? (
+              <div className="grid grid-cols-1 gap-3">
+                <Field
+                  label={
+                    <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                      {t('otherParentLabel')}
+                    </span>
+                  }
+                >
+                  <PersonPicker
+                    persons={persons}
+                    graph={graph}
+                    value={otherParentId}
+                    onChange={setOtherParentId}
+                    excludeIds={[relativePerson.id, existingMatchId].filter(Boolean)}
+                    allowUnknown
+                    unknownLabel={t('otherSingleParent')}
+                  />
+                </Field>
+                <Field
+                  label={
+                    <span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('parentRelKind')}</span>
+                  }
+                >
+                  <Select value={quickLinkKind} onChange={(e) => setQuickLinkKind(e.target.value)}>
+                    <option value="biological">{translateLineageKind(language, 'biological')}</option>
+                    <option value="adopted">{translateLineageKind(language, 'adopted')}</option>
+                    <option value="step">{translateLineageKind(language, 'step')}</option>
+                    <option value="foster">{translateLineageKind(language, 'foster')}</option>
+                  </Select>
+                </Field>
+              </div>
+            ) : null}
+
+            {quickRelation === 'spouse' ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field
+                  label={
+                    <span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('marriageStatus')}</span>
+                  }
+                >
+                  <Select
+                    value={quickUnionStatus}
+                    onChange={(e) => setQuickUnionStatus(e.target.value)}
+                  >
+                    <option value="married">{t('guideMarriedTitle')}</option>
+                    <option value="widowed">{t('guideWidowedTitle')}</option>
+                    <option value="divorced">{t('guideDivorcedTitle')}</option>
+                    <option value="separated">{t('guideDivorcedTitle')}</option>
+                  </Select>
+                </Field>
+                <Field
+                  label={
+                    <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                      {t('marriageStartDate')}
+                    </span>
+                  }
+                >
+                  <Input
+                    type="date"
+                    value={quickStartDate}
+                    onChange={(e) => setQuickStartDate(e.target.value)}
+                  />
+                </Field>
+                <Field
+                  label={
+                    <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                      {t('marriageEndDate')}
+                    </span>
+                  }
+                >
+                  <Input
+                    type="date"
+                    value={quickEndDate}
+                    onChange={(e) => setQuickEndDate(e.target.value)}
+                  />
+                </Field>
+                <Field
+                  label={
+                    <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                      {t('marriageNotesLabel')}
+                    </span>
+                  }
+                >
+                  <Input
+                    value={quickUnionNotes}
+                    onChange={(e) => setQuickUnionNotes(e.target.value)}
+                    placeholder={t('optional')}
+                  />
+                </Field>
+              </div>
+            ) : null}
+
+            {quickRelation === 'parent' ? (
+              <div className="space-y-3">
+                <Field
+                  label={
+                    <span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('parentRelKind')}</span>
+                  }
+                >
+                  <Select
+                    value={quickLinkKind}
+                    onChange={(e) => setQuickLinkKind(e.target.value)}
+                  >
+                    <option value="biological">{translateLineageKind(language, 'biological')}</option>
+                    <option value="adopted">{translateLineageKind(language, 'adopted')}</option>
+                    <option value="step">{translateLineageKind(language, 'step')}</option>
+                    <option value="foster">{translateLineageKind(language, 'foster')}</option>
+                  </Select>
+                </Field>
+
+                {soleExistingParentForSpousePrompt ? (
+                  <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-surface-muted/50 px-3 py-2 text-xs">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-primary"
+                      checked={alsoRecordSpouse}
+                      onChange={(e) => setAlsoRecordSpouse(e.target.checked)}
+                    />
+                    <span className={`font-medium text-text ${isUrdu ? 'font-urdu text-sm' : ''}`}>
+                      {t('alsoRecordSpouseWith', {
+                        name: getFullName(soleExistingParentForSpousePrompt),
+                      })}
+                    </span>
+                  </label>
+                ) : null}
+              </div>
+            ) : null}
+
+            {quickRelation === 'sibling' ? (
+              <div className="space-y-3">
+                {relativeParents.length === 0 ? (
+                  <div className="flex flex-col gap-2.5 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                        {t('noSharedParentsHint', { name: getFullName(relativePerson) })}
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => switchQuickRelation('parent')}
+                    >
+                      <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                        {t('switchToAddParent')}
+                      </span>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <Field
+                      label={
+                        <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                          {t('sharedParentsLabel')}
+                        </span>
+                      }
+                      required
+                    >
+                      <div className="space-y-2 rounded-xl border border-border bg-surface-muted/50 p-2.5">
+                        {relativeParents.map((p) => (
+                          <label
+                            key={p.parentId}
+                            className="flex cursor-pointer items-center gap-2.5 text-xs text-text"
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-primary"
+                              checked={sharedParentIds.includes(p.parentId)}
+                              onChange={() =>
+                                setSharedParentIds((prev) =>
+                                  prev.includes(p.parentId)
+                                    ? prev.filter((item) => item !== p.parentId)
+                                    : [...prev, p.parentId],
+                                )
+                              }
+                            />
+                            <span>{getFullName(p.person)}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </Field>
+                    <Field
+                      label={
+                        <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                          {t('parentRelKind')}
+                        </span>
+                      }
+                    >
+                      <Select
+                        value={quickLinkKind}
+                        onChange={(e) => setQuickLinkKind(e.target.value)}
+                      >
+                        <option value="biological">
+                          {translateLineageKind(language, 'biological')}
+                        </option>
+                        <option value="adopted">{translateLineageKind(language, 'adopted')}</option>
+                        <option value="step">{translateLineageKind(language, 'step')}</option>
+                        <option value="foster">{translateLineageKind(language, 'foster')}</option>
+                      </Select>
+                    </Field>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {quickSoftWarning ? (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{quickSoftWarning}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : (
         <Card className="border-primary/20 bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Avatar person={relativePerson} size="md" showStatusDot />
               <div className="min-w-0">
                 <p className={`eyebrow text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
@@ -916,7 +1271,7 @@ function PersonFormEditor({
             ) : null}
 
             {quickRelation === 'child' ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className={embedded ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-4 md:grid-cols-2'}>
                 <Field
                   label={
                     <span className={isUrdu ? 'font-urdu text-sm' : ''}>
@@ -950,7 +1305,7 @@ function PersonFormEditor({
             ) : null}
 
             {quickRelation === 'spouse' ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className={embedded ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'}>
                 <Field
                   label={
                     <span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('marriageStatus')}</span>
@@ -1009,8 +1364,8 @@ function PersonFormEditor({
             ) : null}
 
             {quickRelation === 'parent' ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className={embedded ? 'space-y-3' : 'space-y-3'}>
+                <div className={embedded ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-4 md:grid-cols-2'}>
                   <Field
                     label={
                       <span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('parentRelKind')}</span>
@@ -1070,7 +1425,7 @@ function PersonFormEditor({
                     </Button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className={embedded ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-4 md:grid-cols-2'}>
                     <Field
                       label={
                         <span className={isUrdu ? 'font-urdu text-sm' : ''}>
@@ -1134,7 +1489,7 @@ function PersonFormEditor({
             ) : null}
 
             {quickMode === 'link' ? (
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
                 <Link to={backUrl}>
                   <Button variant="secondary" type="button">
                     <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
@@ -1178,9 +1533,264 @@ function PersonFormEditor({
             ) : null}
           </div>
         </Card>
+        )
       ) : null}
 
       {!isQuickLinkMode || quickMode === 'create' ? (
+        embedded ? (
+          <form
+            id="embedded-quick-form"
+            onSubmit={onSubmit}
+            className="space-y-4"
+            noValidate
+            dir={isUrdu ? 'rtl' : 'ltr'}
+          >
+            {/* Compact Portrait Upload matching SidePanel summary card */}
+            <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface-muted/45 p-3">
+              {photoPreview ? (
+                <img
+                  src={photoPreview}
+                  alt="Portrait preview"
+                  className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover object-top shadow-xs"
+                />
+              ) : removeExistingPhoto ? (
+                <Avatar
+                  person={existingPerson ? { ...existingPerson, photo_path: null } : null}
+                  name={
+                    existingPerson
+                      ? getFullName(existingPerson)
+                      : [firstNameValue, lastNameValue].filter(Boolean).join(' ') || 'New'
+                  }
+                  size="card"
+                />
+              ) : (
+                <Avatar
+                  person={existingPerson}
+                  name={
+                    existingPerson
+                      ? getFullName(existingPerson)
+                      : [firstNameValue, lastNameValue].filter(Boolean).join(' ') || 'KF'
+                  }
+                  size="card"
+                />
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className={`eyebrow text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                  {t('portraitPhotoEyebrow')}
+                </p>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    if (photoPreview) URL.revokeObjectURL(photoPreview)
+                    setPhotoFile(file)
+                    setPhotoPreview(URL.createObjectURL(file))
+                    setRemoveExistingPhoto(false)
+                  }}
+                  className="hidden"
+                />
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => photoInputRef.current?.click()}
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span className={isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}>
+                      {photoFile || (existingPerson?.photo_path && !removeExistingPhoto)
+                        ? t('changePhoto')
+                        : t('uploadPhoto')}
+                    </span>
+                  </Button>
+                  {(photoFile || (existingPerson?.photo_path && !removeExistingPhoto)) ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        if (photoPreview) URL.revokeObjectURL(photoPreview)
+                        setPhotoFile(null)
+                        setPhotoPreview('')
+                        setRemoveExistingPhoto(true)
+                      }}
+                      className="text-danger hover:bg-danger/10 hover:text-danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('firstName')}</span>} htmlFor="first_name" required error={errors.first_name?.message}>
+                <Input
+                  id="first_name"
+                  placeholder="e.g. Farhan"
+                  {...register('first_name', {
+                    onChange: (e) => setValue('first_name', toPascalWordsLive(e.target.value)),
+                  })}
+                />
+              </Field>
+
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('lastName')}</span>} htmlFor="last_name" required error={errors.last_name?.message}>
+                <Input
+                  id="last_name"
+                  placeholder="Khan"
+                  {...register('last_name', {
+                    onChange: (e) => setValue('last_name', toPascalWordsLive(e.target.value)),
+                  })}
+                />
+              </Field>
+
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('nickname')}</span>} htmlFor="nickname" error={errors.nickname?.message}>
+                <Input
+                  id="nickname"
+                  placeholder={t('optional')}
+                  {...register('nickname', {
+                    onChange: (e) => setValue('nickname', toPascalWordsLive(e.target.value)),
+                  })}
+                />
+              </Field>
+
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('gender')}</span>} htmlFor="gender" required error={errors.gender?.message}>
+                <Select id="gender" value={genderValue} {...register('gender')}>
+                  <option value="male">{t('male')}</option>
+                  <option value="female">{t('female')}</option>
+                </Select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 border-t border-border pt-3.5">
+              <Field
+                label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('birthPrecision')}</span>}
+                htmlFor="birth_precision"
+                error={errors.birth_precision?.message}
+              >
+                <Select
+                  id="birth_precision"
+                  value={birthPrecision}
+                  {...register('birth_precision', {
+                    onChange: () => setValue('birth_input', ''),
+                  })}
+                >
+                  <option value="day">{t('precisionDay')}</option>
+                  <option value="month">{t('precisionMonth')}</option>
+                  <option value="year">{t('precisionYear')}</option>
+                </Select>
+              </Field>
+
+              <Field
+                label={
+                  <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                    {birthPrecision === 'year'
+                      ? t('birthYear')
+                      : birthPrecision === 'month'
+                        ? t('birthMonth')
+                        : t('birthDate')}
+                  </span>
+                }
+                htmlFor="birth_input"
+                hint={birthPrecision === 'year' ? t('yearPrecisionHint') : undefined}
+                error={errors.birth_input?.message}
+              >
+                {birthPrecision === 'year' ? (
+                  <Input
+                    id="birth_input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="e.g. 1953"
+                    {...register('birth_input')}
+                  />
+                ) : birthPrecision === 'month' ? (
+                  <Input id="birth_input" type="month" {...register('birth_input')} />
+                ) : (
+                  <Input id="birth_input" type="date" {...register('birth_input')} />
+                )}
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 border-t border-border pt-3.5">
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('livingStatus')}</span>} htmlFor="is_living_toggle">
+                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface-muted/50 px-3 py-2 text-xs">
+                  <input
+                    id="is_living_toggle"
+                    type="checkbox"
+                    className="h-4 w-4 accent-primary"
+                    {...register('is_living', {
+                      onChange: (e) => {
+                        if (e.target.checked) setValue('death_date', '')
+                      },
+                    })}
+                  />
+                  <span className={`font-medium text-text ${isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}`}>
+                    {t('currentlyLiving')}
+                  </span>
+                </label>
+              </Field>
+
+              {!isLiving ? (
+                <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('deathDate')}</span>} htmlFor="death_date" error={errors.death_date?.message}>
+                  <Input id="death_date" type="date" {...register('death_date')} />
+                </Field>
+              ) : null}
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('birthPlace')}</span>} htmlFor="birth_place" error={errors.birth_place?.message}>
+                  <Input
+                    id="birth_place"
+                    placeholder="e.g. Peshawar"
+                    {...register('birth_place', {
+                      onChange: (e) => setValue('birth_place', toPascalWordsLive(e.target.value)),
+                    })}
+                  />
+                </Field>
+
+                <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('currentCity')}</span>} htmlFor="current_city" error={errors.current_city?.message}>
+                  <Input
+                    id="current_city"
+                    placeholder="e.g. Islamabad"
+                    {...register('current_city', {
+                      onChange: (e) => setValue('current_city', toPascalWordsLive(e.target.value)),
+                    })}
+                  />
+                </Field>
+              </div>
+
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('occupation')}</span>} htmlFor="occupation" error={errors.occupation?.message}>
+                <Input
+                  id="occupation"
+                  placeholder="e.g. Civil Engineer"
+                  {...register('occupation', {
+                    onChange: (e) => setValue('occupation', toPascalWordsLive(e.target.value)),
+                  })}
+                />
+              </Field>
+
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('notes')}</span>} htmlFor="notes" error={errors.notes?.message}>
+                <Textarea
+                  id="notes"
+                  rows={2}
+                  placeholder={t('notesPlaceholder')}
+                  {...register('notes')}
+                />
+              </Field>
+            </div>
+
+            {softWarning ? (
+              <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{softWarning}</span>
+              </div>
+            ) : null}
+          </form>
+        ) : (
       <Card className="p-6 lg:p-8">
         <form onSubmit={onSubmit} className="space-y-6" noValidate dir={isUrdu ? 'rtl' : 'ltr'}>
           {/* Portrait Upload Section */}
@@ -1271,7 +1881,7 @@ function PersonFormEditor({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className={embedded ? 'grid grid-cols-1 gap-3.5 sm:grid-cols-2' : 'grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3'}>
             <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('firstName')}</span>} htmlFor="first_name" required error={errors.first_name?.message}>
               <Input
                 id="first_name"
@@ -1362,7 +1972,7 @@ function PersonFormEditor({
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 border-t border-border pt-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className={embedded ? 'grid grid-cols-1 gap-3.5 border-t border-border pt-4 sm:grid-cols-2' : 'grid grid-cols-1 gap-5 border-t border-border pt-6 md:grid-cols-2 lg:grid-cols-3'}>
             <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('livingStatus')}</span>} htmlFor="is_living_toggle">
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface-muted/50 px-3.5 py-2.5 text-sm">
                 <input
@@ -1528,18 +2138,27 @@ function PersonFormEditor({
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Link to={backUrl}>
-                <Button variant="secondary" type="button">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {embedded && onCancel ? (
+                <Button variant="secondary" type="button" size="sm" onClick={onCancel}>
                   <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
                     {t('cancel')}
                   </span>
                 </Button>
-              </Link>
+              ) : (
+                <Link to={backUrl}>
+                  <Button variant="secondary" type="button">
+                    <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+                      {t('cancel')}
+                    </span>
+                  </Button>
+                </Link>
+              )}
               {isQuickLinkMode ? (
                 <Button
                   type="button"
                   variant="secondary"
+                  size={embedded ? 'sm' : 'md'}
                   disabled={
                     isSubmitting ||
                     (quickRelation === 'sibling' && relativeParents.length === 0)
@@ -1554,6 +2173,7 @@ function PersonFormEditor({
               ) : null}
               <Button
                 type="submit"
+                size={embedded ? 'sm' : 'md'}
                 disabled={
                   isSubmitting ||
                   (isQuickLinkMode && quickRelation === 'sibling' && relativeParents.length === 0)
@@ -1565,7 +2185,7 @@ function PersonFormEditor({
                     ? t('saving')
                     : isEditing
                       ? t('saveChanges')
-                      : isQuickLinkMode && originPage === 'tree'
+                      : isQuickLinkMode && (originPage === 'tree' || embedded)
                         ? t('saveAndReturnToTree')
                         : t('createPerson')}
                 </span>
@@ -1574,6 +2194,98 @@ function PersonFormEditor({
           </div>
         </form>
       </Card>
+        )
+      ) : null}
+      </div>
+
+      {/* Pinned Panel Footer matching SidePanel */}
+      {embedded ? (
+        <div className="shrink-0 space-y-2 border-t border-border bg-surface px-4 py-3">
+          {quickMode === 'link' ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="w-full"
+                disabled={
+                  linkingExisting ||
+                  !existingMatchId ||
+                  (quickRelation === 'sibling' && sharedParentIds.length === 0)
+                }
+                onClick={() => handleLinkExisting('finish')}
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {linkingExisting ? t('saving') : t('linkAndReturnToTree')}
+                </span>
+              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" type="button" size="sm" className="w-full" onClick={onCancel}>
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                    {t('cancel')}
+                  </span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  disabled={
+                    linkingExisting ||
+                    !existingMatchId ||
+                    (quickRelation === 'sibling' && sharedParentIds.length === 0)
+                  }
+                  onClick={() => handleLinkExisting('another')}
+                >
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                    {t('linkAndAddAnother')}
+                  </span>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <Button
+                type="submit"
+                form="embedded-quick-form"
+                size="sm"
+                className="w-full"
+                disabled={
+                  isSubmitting ||
+                  (isQuickLinkMode && quickRelation === 'sibling' && relativeParents.length === 0)
+                }
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {isSubmitting ? t('saving') : t('saveAndReturnToTree')}
+                </span>
+              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" type="button" size="sm" className="w-full" onClick={onCancel}>
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                    {t('cancel')}
+                  </span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  disabled={
+                    isSubmitting ||
+                    (quickRelation === 'sibling' && relativeParents.length === 0)
+                  }
+                  onClick={submitWithMode('another')}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                    {t('saveAndAddAnother')}
+                  </span>
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
       ) : null}
 
       {/* Duplicate person warning modal */}

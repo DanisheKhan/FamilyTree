@@ -298,7 +298,7 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     expect(screen.getByText('वंशावली')).toBeInTheDocument()
   })
 
-  it('opens Add New page with refined quick-link workflow when clicking a quick link button', () => {
+  it('opens Add New quick-link workflow inside the side panel without leaving the tree', () => {
     renderAt('/', 'editor')
 
     // Select Farhan Khan to open the Inspector Drawer with QUICK LINK buttons
@@ -309,31 +309,57 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     const drawer = screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Child' }))
 
-    // Navigates straight to the Add New page pre-configured for adding Farhan Khan's child
-    expect(screen.getByRole('heading', { name: 'Add child of Farhan Khan' })).toBeInTheDocument()
-    expect(screen.getByText('Create new person')).toBeInTheDocument()
-    expect(screen.getByText('Link existing person')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save & Add Another' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save & Return to Tree' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/Last name/)).toHaveValue('Khan')
+    // Opens inline inside the side panel while keeping the Family Tree mounted
+    expect(screen.getByText('The Khan Family Tree')).toBeInTheDocument()
+    const quickPanel = screen.getByRole('complementary', { name: 'Add relative for Farhan Khan' })
+    expect(within(quickPanel).getByRole('heading', { name: 'Add child of Farhan Khan' })).toBeInTheDocument()
+    expect(within(quickPanel).getByText('Create new person')).toBeInTheDocument()
+    expect(within(quickPanel).getByText('Link existing person')).toBeInTheDocument()
+    expect(within(quickPanel).getByRole('button', { name: 'Save & Add Another' })).toBeInTheDocument()
+    expect(within(quickPanel).getByRole('button', { name: 'Save & Return to Tree' })).toBeInTheDocument()
+    expect(within(quickPanel).getByLabelText(/Last name/)).toHaveValue('Khan')
 
     // Custom styled dropdown for Parent relationship kind renders a floating listbox (not native menu)
-    const relKindBtn = screen.getByRole('button', { name: 'Biological' })
+    const relKindBtn = within(quickPanel).getByRole('button', { name: 'Biological' })
     fireEvent.click(relKindBtn)
     const relListbox = screen.getByRole('listbox')
     fireEvent.click(within(relListbox).getByRole('option', { name: 'Adopted' }))
-    expect(screen.getByRole('button', { name: 'Adopted' })).toBeInTheDocument()
+    expect(within(quickPanel).getByRole('button', { name: 'Adopted' })).toBeInTheDocument()
 
     // Switching quick relation to Spouse flips default gender and clears family last name
-    fireEvent.click(screen.getByRole('button', { name: 'Spouse' }))
-    expect(screen.getByRole('heading', { name: 'Add spouse of Farhan Khan' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/Last name/)).toHaveValue('')
-    expect(screen.getByLabelText(/Gender/)).toHaveValue('female')
-    expect(screen.getByRole('button', { name: 'Female' })).toBeInTheDocument()
+    fireEvent.click(within(quickPanel).getByRole('button', { name: 'Spouse' }))
+    expect(within(quickPanel).getByRole('heading', { name: 'Add spouse of Farhan Khan' })).toBeInTheDocument()
+    expect(within(quickPanel).getByLabelText(/Last name/)).toHaveValue('')
+    expect(within(quickPanel).getByLabelText(/Gender/)).toHaveValue('female')
+    expect(within(quickPanel).getByRole('button', { name: 'Female' })).toBeInTheDocument()
 
     // Toggling to Link existing person hides create fields and reveals link actions
-    fireEvent.click(screen.getByRole('button', { name: 'Link existing person' }))
-    expect(screen.getByRole('button', { name: 'Link & Return to Tree' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Save & Add Another' })).not.toBeInTheDocument()
+    fireEvent.click(within(quickPanel).getByRole('button', { name: 'Link existing person' }))
+    expect(within(quickPanel).getByRole('button', { name: 'Link & Return to Tree' })).toBeInTheDocument()
+    expect(within(quickPanel).queryByRole('button', { name: 'Save & Add Another' })).not.toBeInTheDocument()
+
+    // Canceling returns back to Farhan Khan's inspector inside the panel
+    fireEvent.click(within(quickPanel).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })).toBeInTheDocument()
+  })
+
+  it('hides Root selector in Descendants mode and focuses on the selected card when tapping Focus', () => {
+    renderAt('/', 'guest')
+
+    // Root selector is removed from the floating control bar in Descendants mode
+    expect(screen.queryByText('Root:')).not.toBeInTheDocument()
+
+    // Select Farhan Khan, then tap Focus button in the top-left control bar
+    const farhanCardBtn = screen
+      .getAllByText('Farhan Khan')
+      .map((el) => el.closest('button'))
+      .find(Boolean)
+    fireEvent.click(farhanCardBtn)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Focus' }))
+
+    // Focus view centers on Farhan Khan (not the root Abdul Khan)
+    expect(screen.getByText('Focus:')).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })).toBeInTheDocument()
   })
 })
