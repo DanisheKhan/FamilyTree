@@ -17,10 +17,13 @@ export function Badge({ tone = 'neutral', children, className = '' }) {
     primary: 'bg-primary text-white border-transparent',
     neutral: 'bg-surface-muted text-text-muted border-border',
   }
+  const hasUrdu = className.includes('font-urdu')
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone] || tones.neutral} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 text-xs font-medium ${
+        hasUrdu ? 'pt-0.5 pb-1 leading-[1.5]' : 'py-0.5'
+      } ${tones[tone] || tones.neutral} ${className}`}
     >
       {children}
     </span>

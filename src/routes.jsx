@@ -5,6 +5,7 @@ import { ExportPage } from './features/admin/ExportPage'
 import { MembersPage } from './features/admin/MembersPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
+import { LanguageProvider } from './features/i18n/LanguageProvider'
 import { PeopleListPage } from './features/people/PeopleListPage'
 import { PersonFormPage } from './features/people/PersonFormPage'
 import { PersonProfilePage } from './features/people/PersonProfilePage'
@@ -13,8 +14,9 @@ import { TreeViewProvider } from './features/tree/TreeViewContext'
 
 export function AppRoutes() {
   return (
-    <PhotoLightboxProvider>
-      <Routes>
+    <LanguageProvider>
+      <PhotoLightboxProvider>
+        <Routes>
         <Route path="/login" element={<LoginPage />} />
 
         <Route
@@ -66,5 +68,6 @@ export function AppRoutes() {
         </Route>
       </Routes>
     </PhotoLightboxProvider>
+    </LanguageProvider>
   )
 }

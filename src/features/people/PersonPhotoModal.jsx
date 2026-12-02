@@ -6,6 +6,7 @@ import { Modal } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
 import { getFullName } from '../../lib/format'
 import { MAX_COMPRESSED_KB, removePersonPhoto, uploadPersonPhoto } from '../../lib/storage'
+import { useLanguage } from '../i18n/useLanguage'
 import { usePersonMutations } from './usePersonMutations'
 
 function formatFileSize(bytes) {
@@ -19,6 +20,7 @@ function formatFileSize(bytes) {
 export function PersonPhotoModal({ open, onClose, person }) {
   const { toast } = useToast()
   const { updatePerson } = usePersonMutations()
+  const { isUrdu, t } = useLanguage()
   const fileInputRef = useRef(null)
   const [selectedFile, setSelectedFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -104,8 +106,16 @@ export function PersonPhotoModal({ open, onClose, person }) {
       open={open}
       onClose={handleResetAndClose}
       maxWidth="max-w-md"
-      title={`Portrait for ${getFullName(person)}`}
-      subtitle={`Upload JPG, PNG, WebP, or GIF — automatically compressed under ${MAX_COMPRESSED_KB} KB.`}
+      title={
+        <span className={isUrdu ? 'font-urdu text-xl' : ''}>
+          {t('portraitFor', { name: getFullName(person) })}
+        </span>
+      }
+      subtitle={
+        <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+          {t('portraitSubtitle', { kb: MAX_COMPRESSED_KB })}
+        </span>
+      }
     >
       <div className="space-y-5">
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-surface-muted/40 p-6">
@@ -136,7 +146,13 @@ export function PersonPhotoModal({ open, onClose, person }) {
               onClick={() => fileInputRef.current?.click()}
             >
               <ImagePlus className="h-3.5 w-3.5" />
-              <span>{selectedFile ? 'Choose Another' : person.photo_path ? 'Replace Photo' : 'Choose Photo'}</span>
+              <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                {selectedFile
+                  ? t('chooseAnother')
+                  : person.photo_path
+                    ? t('replacePhoto')
+                    : t('choosePhoto')}
+              </span>
             </Button>
 
             {person.photo_path && !selectedFile ? (
@@ -149,7 +165,9 @@ export function PersonPhotoModal({ open, onClose, person }) {
                 className="text-danger hover:bg-danger/10 hover:text-danger"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Remove</span>
+                <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                  {t('remove')}
+                </span>
               </Button>
             ) : null}
           </div>
@@ -157,23 +175,23 @@ export function PersonPhotoModal({ open, onClose, person }) {
           {selectedFile ? (
             <p className="text-center text-xs text-text-muted">
               Selected: <span className="font-medium text-text">{selectedFile.name}</span>{' '}
-              ({formatFileSize(selectedFile.size)}) · Compressed under {MAX_COMPRESSED_KB} KB on save
+              ({formatFileSize(selectedFile.size)}) · &lt; {MAX_COMPRESSED_KB} KB
             </p>
           ) : null}
         </div>
 
         <div className="flex items-center justify-end gap-2">
           <Button variant="secondary" onClick={handleResetAndClose} disabled={saving}>
-            Cancel
+            <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('cancel')}</span>
           </Button>
           <Button onClick={handleUpload} disabled={!selectedFile || saving}>
             <Camera className="h-4 w-4" />
-            <span>
+            <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
               {saving
                 ? progress != null && progress < 100
-                  ? `Compressing (${progress}%)...`
-                  : 'Uploading...'
-                : 'Save Photo'}
+                  ? `${progress}%...`
+                  : t('uploading')
+                : t('savePhoto')}
             </span>
           </Button>
         </div>

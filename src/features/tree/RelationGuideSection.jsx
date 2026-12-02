@@ -1,5 +1,6 @@
 import { BookOpen, Link2 } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
+import { useLanguage } from '../i18n/useLanguage'
 
 function LinePreview({ variant }) {
   return (
@@ -79,122 +80,140 @@ function LinePreview({ variant }) {
   )
 }
 
-function GuideRow({ preview, title, description }) {
+function GuideRow({ preview, title, description, isUrdu }) {
   return (
     <div className="flex items-start gap-2.5 rounded-xl border border-border/80 bg-surface p-2.5">
       <div className="flex h-8 w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-muted/55 px-1">
         {preview}
       </div>
       <div className="min-w-0">
-        <div className="text-xs font-semibold text-text">{title}</div>
-        <p className="mt-0.5 text-[11px] leading-snug text-text-muted">{description}</p>
+        <div className={`text-xs font-semibold text-text ${isUrdu ? 'font-urdu text-sm leading-snug' : ''}`}>
+          {title}
+        </div>
+        <p className={`mt-0.5 text-[11px] leading-snug text-text-muted ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+          {description}
+        </p>
       </div>
     </div>
   )
 }
 
 export function RelationGuideModal({ open, onClose }) {
+  const { isUrdu, t } = useLanguage()
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       maxWidth="max-w-3xl"
-      title="Lines & Relations Guide"
-      subtitle="Hover any card, marriage marker, or connector line on the tree to inspect its exact relationship."
+      title={<span className={isUrdu ? 'font-urdu text-xl' : ''}>{t('guideTitle')}</span>}
+      subtitle={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('guideSubtitle')}</span>}
     >
       <div className="space-y-4">
         <section>
-          <p className="eyebrow">1. MARRIAGE &amp; UNION RAILS (HORIZONTAL)</p>
+          <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>{t('guideSec1')}</p>
           <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <GuideRow
+              isUrdu={isUrdu}
               preview={<LinePreview variant="married" />}
-              title="Married (Active Union)"
-              description="Solid rail with double-ring node linking active spouses."
+              title={t('guideMarriedTitle')}
+              description={t('guideMarriedDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={<LinePreview variant="widowed" />}
-              title="Widowed Union"
-              description="Solid rail with a hollow diamond for a completed marriage."
+              title={t('guideWidowedTitle')}
+              description={t('guideWidowedDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={<LinePreview variant="divorced" />}
-              title="Divorced / Separated"
-              description="Dashed horizontal rail with a double-slash break at midpoint."
+              title={t('guideDivorcedTitle')}
+              description={t('guideDivorcedDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={
-                <span className="whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2 py-0.5 text-[9.5px] font-semibold text-[#8A5A00]">
-                  Cousins
+                <span className={`whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2 py-0.5 text-[9.5px] font-semibold text-[#8A5A00] ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}>
+                  {t('guideCousinsPill')}
                 </span>
               }
-              title="Blood-Related Marriage"
-              description="Amber pill auto-computed from shared biological ancestors."
+              title={t('guideBloodMarriageTitle')}
+              description={t('guideBloodMarriageDesc')}
             />
           </div>
         </section>
 
         <section>
-          <p className="eyebrow">2. PARENT → CHILD LINEAGE STEMS (VERTICAL)</p>
+          <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>{t('guideSec2')}</p>
           <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <GuideRow
+              isUrdu={isUrdu}
               preview={<LinePreview variant="biological" />}
-              title="Biological Lineage"
-              description="Solid rounded elbow branching from union node to child."
+              title={t('guideBioTitle')}
+              description={t('guideBioDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={<LinePreview variant="adopted" />}
-              title="Adopted Lineage"
-              description="Amber dashed stem with Adopted badge; excluded from cousin math."
+              title={t('guideAdoptedTitle')}
+              description={t('guideAdoptedDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={<LinePreview variant="step" />}
-              title="Step or Foster Lineage"
-              description="Fine amber dotted stem with a Step or Foster tag above child."
+              title={t('guideStepTitle')}
+              description={t('guideStepDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={<LinePreview variant="arch" />}
-              title="Multiple Marriages Arch"
-              description="Upper arch linking a 3rd+ spouse without crossing child stems."
+              title={t('guideArchTitle')}
+              description={t('guideArchDesc')}
             />
           </div>
         </section>
 
         <section>
-          <p className="eyebrow">3. CARD BORDERS, BADGES &amp; INTERACTIONS</p>
+          <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>{t('guideSec3')}</p>
           <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <GuideRow
+              isUrdu={isUrdu}
               preview={
                 <div className="flex items-center gap-2">
                   <span className="h-5 w-1.5 rounded-full bg-[var(--male-bar)]" />
                   <span className="h-5 w-1.5 rounded-full bg-[var(--female-bar)]" />
                 </div>
               }
-              title="Gender &amp; Status Accents"
-              description="Forest bar = Male, Rose bar = Female. Green dot = Living, Gray = Deceased."
+              title={t('guideGenderTitle')}
+              description={t('guideGenderDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={
                 <span className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md border border-dashed border-primary/60 bg-surface-duplicate px-1.5 text-[9.5px] font-semibold text-accent">
                   <Link2 className="h-2.5 w-2.5 shrink-0 text-primary" />
-                  <span>Linked</span>
+                  <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('guideLinkedBadge')}</span>
                 </span>
               }
-              title="Linked Cousin Spouse Card"
-              description="Dashed card descends from another branch; click to jump to parents."
+              title={t('guideLinkedTitle')}
+              description={t('guideLinkedDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={
                 <span className="inline-flex h-5 items-center rounded-full border border-primary bg-primary px-2 font-mono text-[10px] font-semibold text-white">
                   +4
                 </span>
               }
-              title="Branch Collapse / Expand"
-              description="Click − under a couple to collapse descendants, or +N to expand."
+              title={t('guideCollapseTitle')}
+              description={t('guideCollapseDesc')}
             />
             <GuideRow
+              isUrdu={isUrdu}
               preview={<BookOpen className="h-4 w-4 text-primary" />}
-              title="Line Hover &amp; Card Actions"
-              description="Hover any line, union node, or card to inspect relations; double-click focuses."
+              title={t('guideHoverTitle')}
+              description={t('guideHoverDesc')}
             />
           </div>
         </section>

@@ -19,6 +19,7 @@ import { Input, Select } from '../../components/ui/FormFields'
 import { Table } from '../../components/ui/Table'
 import { formatLifespan, formatPrecisionDate, getFullName } from '../../lib/format'
 import { useSession } from '../auth/useSession'
+import { useLanguage } from '../i18n/useLanguage'
 import { useTreeView } from '../tree/treeSidebarContext'
 import { useFamilyData } from './useFamilyData'
 
@@ -27,6 +28,7 @@ const PAGE_SIZE = 25
 export function PeopleListPage() {
   const navigate = useNavigate()
   const { canEdit } = useSession()
+  const { isUrdu, t } = useLanguage()
   const { persons, graph, isLoading, error } = useFamilyData()
   const { generationByPersonId } = useTreeView()
 
@@ -101,7 +103,7 @@ export function PeopleListPage() {
   const columns = [
     {
       key: 'name',
-      header: 'Name',
+      header: t('colName'),
       render: (person) => {
         const gen = generationByPersonId.get(person.id)
         return (
@@ -130,7 +132,7 @@ export function PeopleListPage() {
     },
     {
       key: 'born',
-      header: 'Born',
+      header: t('colBorn'),
       render: (person) => (
         <span className="font-mono text-xs text-text">
           {person.birth_date
@@ -141,16 +143,16 @@ export function PeopleListPage() {
     },
     {
       key: 'status',
-      header: 'Status',
+      header: t('colStatus'),
       render: (person) => (
-        <Badge tone={person.is_living ? 'living' : 'deceased'}>
-          {person.is_living ? 'Living' : 'Deceased'}
+        <Badge tone={person.is_living ? 'living' : 'deceased'} className={isUrdu ? 'font-urdu text-xs' : ''}>
+          {person.is_living ? t('living') : t('deceased')}
         </Badge>
       ),
     },
     {
       key: 'city',
-      header: 'City',
+      header: t('colCity'),
       render: (person) => (
         <span className="text-text-muted">
           {person.current_city || person.birth_place || '—'}
@@ -159,7 +161,7 @@ export function PeopleListPage() {
     },
     {
       key: 'spouses',
-      header: 'Spouse(s)',
+      header: t('colSpouses'),
       render: (person) => {
         const spouses = graph.spousesOf.get(person.id) || []
         if (spouses.length === 0) return <span className="text-text-muted">—</span>
@@ -172,7 +174,7 @@ export function PeopleListPage() {
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: t('colActions'),
       headerClassName: 'text-right',
       cellClassName: 'text-right',
       render: (person) => (
@@ -216,15 +218,17 @@ export function PeopleListPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="KHAN FAMILY · DIRECTORY"
-        title="People"
-        subtitle="Browse, filter by generation or city, and jump directly to anyone on the tree."
+        eyebrow={`${t('brandName')} · ${t('peopleDirectory')}`}
+        title={<span className={isUrdu ? 'font-urdu text-4xl' : ''}>{t('people')}</span>}
+        subtitle={<span className={isUrdu ? 'font-urdu text-base' : ''}>{t('peopleSubtitle')}</span>}
         actions={
           canEdit ? (
             <Link to="/people/new">
               <Button>
                 <Plus className="h-4 w-4" />
-                <span>Add Person</span>
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {t('addPerson')}
+                </span>
               </Button>
             </Link>
           ) : null
@@ -244,8 +248,9 @@ export function PeopleListPage() {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              placeholder="Filter name, nickname, city, or job..."
-              className="pl-9"
+              placeholder={t('filterDirectoryPlaceholder')}
+              dir={isUrdu ? 'rtl' : 'ltr'}
+              className={`pl-9 ${isUrdu ? 'font-urdu' : ''}`}
             />
           </div>
 
@@ -259,9 +264,9 @@ export function PeopleListPage() {
                 setPage(1)
               }}
             >
-              <option value="all">All statuses</option>
-              <option value="living">Living only</option>
-              <option value="deceased">Deceased only</option>
+              <option value="all">{t('allStatuses')}</option>
+              <option value="living">{t('livingOnly')}</option>
+              <option value="deceased">{t('deceasedOnly')}</option>
             </Select>
           </div>
 
@@ -275,9 +280,9 @@ export function PeopleListPage() {
                 setPage(1)
               }}
             >
-              <option value="all">All genders</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
+              <option value="all">{t('allGenders')}</option>
+              <option value="male">{t('male')}</option>
+              <option value="female">{t('female')}</option>
             </Select>
           </div>
 
@@ -291,10 +296,10 @@ export function PeopleListPage() {
                 setPage(1)
               }}
             >
-              <option value="all">All generations</option>
+              <option value="all">{t('allGenerations')}</option>
               {availableGenerations.map((g) => (
                 <option key={g} value={String(g)}>
-                  Generation {g}
+                  {t('generationN', { count: g })}
                 </option>
               ))}
             </Select>
@@ -310,7 +315,7 @@ export function PeopleListPage() {
                 setPage(1)
               }}
             >
-              <option value="all">All cities</option>
+              <option value="all">{t('allCities')}</option>
               {availableCities.map((city) => (
                 <option key={city} value={city}>
                   {city}
@@ -321,9 +326,8 @@ export function PeopleListPage() {
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-text-muted">
-          <span>
-            Showing <span className="font-mono font-semibold text-text">{filtered.length}</span> of{' '}
-            <span className="font-mono font-semibold text-text">{persons.length}</span> members
+          <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+            {t('showingMembersCount', { shown: filtered.length, total: persons.length })}
           </span>
 
           <div className="flex items-center gap-2">
@@ -335,10 +339,10 @@ export function PeopleListPage() {
               onChange={(e) => setSortBy(e.target.value)}
               className="h-8 text-xs"
             >
-              <option value="name">Sort: Name (A–Z)</option>
-              <option value="generation">Sort: Generation</option>
-              <option value="birth_asc">Sort: Birth Year (Oldest)</option>
-              <option value="birth_desc">Sort: Birth Year (Newest)</option>
+              <option value="name">{t('sortName')}</option>
+              <option value="generation">{t('sortGeneration')}</option>
+              <option value="birth_asc">{t('sortBirthAsc')}</option>
+              <option value="birth_desc">{t('sortBirthDesc')}</option>
             </Select>
 
             <div className="hidden h-8 items-center rounded-xl border border-border bg-surface-muted/70 p-0.5 md:inline-flex">
@@ -430,8 +434,8 @@ export function PeopleListPage() {
                             </div>
                           </div>
                         </Link>
-                        <Badge tone={person.is_living ? 'living' : 'deceased'}>
-                          {person.is_living ? 'Living' : 'Deceased'}
+                        <Badge tone={person.is_living ? 'living' : 'deceased'} className={isUrdu ? 'font-urdu text-xs' : ''}>
+                          {person.is_living ? t('living') : t('deceased')}
                         </Badge>
                       </div>
 
@@ -444,8 +448,8 @@ export function PeopleListPage() {
                           </div>
                         ) : null}
                         {spouses.length > 0 ? (
-                          <div className="truncate">
-                            Spouse: {spouses.map((s) => getFullName(s.person)).join(', ')}
+                          <div className={`truncate ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+                            {t('spousePrefix')} {spouses.map((s) => getFullName(s.person)).join(', ')}
                           </div>
                         ) : null}
                       </div>
@@ -453,9 +457,9 @@ export function PeopleListPage() {
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5">
                         <Link
                           to={`/people/${person.id}`}
-                          className="text-xs font-medium text-primary hover:underline"
+                          className={`text-xs font-medium text-primary hover:underline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}
                         >
-                          View Profile →
+                          {t('viewProfile')} &rarr;
                         </Link>
                         <div className="flex items-center gap-1.5">
                           <Link
@@ -463,7 +467,9 @@ export function PeopleListPage() {
                             className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-text hover:bg-surface-muted"
                           >
                             <Crosshair className="h-3 w-3" />
-                            <span>Tree</span>
+                            <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                              {t('treeBtn')}
+                            </span>
                           </Link>
                           {canEdit ? (
                             <Link

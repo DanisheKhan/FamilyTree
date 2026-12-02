@@ -4,10 +4,12 @@ import { Button } from '../../components/ui/Button'
 import { Card, PageHeader, StatCard } from '../../components/ui/Card'
 import { useToast } from '../../components/ui/useToast'
 import { supabase } from '../../lib/supabase'
+import { useLanguage } from '../i18n/useLanguage'
 import { useFamilyData } from '../people/useFamilyData'
 
 export function ExportPage() {
   const { persons, unions, parentChild } = useFamilyData()
+  const { isUrdu, t } = useLanguage()
   const { toast } = useToast()
   const [exporting, setExporting] = useState(false)
 
@@ -82,31 +84,48 @@ export function ExportPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="KHAN FAMILY - ADMIN"
-        title="Export Data"
-        subtitle="Download a complete JSON snapshot of all family members, marriages, and parent-child links."
+        eyebrow={<span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>{t('adminEyebrow')}</span>}
+        title={<span className={isUrdu ? 'font-urdu text-3xl' : ''}>{t('exportData')}</span>}
+        subtitle={<span className={isUrdu ? 'font-urdu text-base' : ''}>{t('exportSubtitle')}</span>}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="PEOPLE" value={persons.length} caption="Records to export" />
-        <StatCard label="MARRIAGES" value={unions.length} caption="Union records" />
-        <StatCard label="PARENT LINKS" value={parentChild.length} caption="Lineage edges" />
+        <StatCard
+          label={<span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>{t('exportPeopleStat')}</span>}
+          value={persons.length}
+          caption={<span className={isUrdu ? 'font-urdu text-xs' : ''}>{t('recordsToExport')}</span>}
+        />
+        <StatCard
+          label={<span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>{t('exportMarriagesStat')}</span>}
+          value={unions.length}
+          caption={<span className={isUrdu ? 'font-urdu text-xs' : ''}>{t('unionRecords')}</span>}
+        />
+        <StatCard
+          label={<span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>{t('exportLinksStat')}</span>}
+          value={parentChild.length}
+          caption={<span className={isUrdu ? 'font-urdu text-xs' : ''}>{t('lineageEdges')}</span>}
+        />
       </div>
 
       <Card className="p-6 lg:p-8">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="eyebrow">BACKUP ARCHIVE</p>
-            <h2 className="mt-1 text-lg font-semibold text-text">Download JSON Backup</h2>
-            <p className="mt-1 max-w-xl text-sm text-text-muted">
-              Save a monthly copy outside Supabase. Free-tier Supabase projects can pause after
-              inactivity and do not include managed point-in-time backups.
+            <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+              {t('backupArchive')}
+            </p>
+            <h2 className={`mt-1 text-lg font-semibold text-text ${isUrdu ? 'font-urdu text-xl' : ''}`}>
+              {t('downloadJsonTitle')}
+            </h2>
+            <p className={`mt-1 max-w-xl text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+              {t('downloadJsonDesc')}
             </p>
           </div>
 
           <Button onClick={handleExportJson} disabled={exporting} className="shrink-0">
             <Download className="h-4 w-4" />
-            <span>{exporting ? 'Preparing JSON...' : 'Download JSON Backup'}</span>
+            <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+              {exporting ? t('preparingJson') : t('downloadJsonTitle')}
+            </span>
           </Button>
         </div>
 

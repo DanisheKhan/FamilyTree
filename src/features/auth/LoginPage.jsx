@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ArrowRight, Lock } from 'lucide-react'
+import { useLanguage } from '../i18n/useLanguage'
 import { useSession } from './useSession'
 
 const loginSchema = z.object({
@@ -13,6 +14,7 @@ const loginSchema = z.object({
 
 export function LoginPage() {
   const { user, loading, signIn } = useSession()
+  const { isUrdu, t } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
   const [serverError, setServerError] = useState('')
@@ -50,18 +52,24 @@ export function LoginPage() {
             KF
           </div>
           <div>
-            <div className="text-base font-semibold text-text">Khan Family</div>
-            <div className="eyebrow">FAMILY ARCHIVE</div>
+            <div className={`text-base font-semibold text-text ${isUrdu ? 'font-urdu text-lg leading-none' : ''}`}>
+              {t('brandName')}
+            </div>
+            <div className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+              {t('brandSubtitle')}
+            </div>
           </div>
         </div>
 
         <div className="mt-7 border-t border-border pt-6">
-          <p className="eyebrow">INVITE-ONLY ACCESS</p>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-text">
-            Sign in to edit
+          <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+            {t('loginInviteOnly')}
+          </p>
+          <h1 className={`mt-1.5 text-2xl font-bold tracking-tight text-text ${isUrdu ? 'font-urdu text-3xl' : ''}`}>
+            {t('loginTitle')}
           </h1>
-          <p className="mt-1.5 text-sm text-text-muted">
-            Anyone can view the family tree. Sign in with an invited account to edit records.
+          <p className={`mt-1.5 text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+            {t('loginSubtitle')}
           </p>
         </div>
 
@@ -76,8 +84,8 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
           <div>
-            <label htmlFor="login-email" className="block text-sm font-medium text-text">
-              Email
+            <label htmlFor="login-email" className={`block text-sm font-medium text-text ${isUrdu ? 'font-urdu text-base' : ''}`}>
+              {t('emailLabel')}
             </label>
             <input
               id="login-email"
@@ -93,8 +101,8 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-sm font-medium text-text">
-              Password
+            <label htmlFor="login-password" className={`block text-sm font-medium text-text ${isUrdu ? 'font-urdu text-base' : ''}`}>
+              {t('passwordLabel')}
             </label>
             <input
               id="login-password"
@@ -115,7 +123,9 @@ export function LoginPage() {
             className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Lock className="h-4 w-4" />
-            <span>{isSubmitting ? 'Signing in...' : 'Sign in'}</span>
+            <span className={isUrdu ? 'font-urdu text-base leading-none' : ''}>
+              {isSubmitting ? t('signingIn') : t('signIn')}
+            </span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
@@ -123,9 +133,9 @@ export function LoginPage() {
         <div className="mt-6 border-t border-border pt-4 text-center">
           <Link
             to="/"
-            className="text-sm font-medium text-accent transition-colors hover:text-primary"
+            className={`text-sm font-medium text-accent transition-colors hover:text-primary ${isUrdu ? 'font-urdu text-base' : ''}`}
           >
-            View Family Tree without signing in
+            {t('viewWithoutSignIn')}
           </Link>
         </div>
       </div>

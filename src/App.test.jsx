@@ -248,4 +248,42 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close photo viewer' }))
     expect(screen.queryByRole('dialog', { name: 'Photo of Abdul Khan' })).not.toBeInTheDocument()
   })
+
+  it('opens Relatives & Relations directory and switches to Urdu with font-urdu Jami Nuri styling', () => {
+    renderAt('/', 'guest')
+    const relativesBtn = screen.getByTitle('View relatives and relations in English, Hindi, and Urdu')
+    fireEvent.click(relativesBtn)
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Relatives & Relations')).toBeInTheDocument()
+    // Strictly active language in English mode (Son, without mixing Urdu/Hindi)
+    expect(within(dialog).getAllByText('Yusuf Khan').length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByText('Son').length).toBeGreaterThan(0)
+    expect(within(dialog).queryByText('بیٹا')).not.toBeInTheDocument()
+
+    const urduBtn = within(dialog).getByRole('button', { name: 'اردو' })
+    fireEvent.click(urduBtn)
+
+    expect(within(dialog).getByText('رشتے دار اور تعلقات')).toBeInTheDocument()
+    const urduTerm = within(dialog).getAllByText('بیٹا')[0]
+    expect(urduTerm.className).toContain('font-urdu')
+    expect(within(dialog).queryByText('Son')).not.toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }))
+
+    // Full app UI switched to Urdu with Jami Nuri font
+    expect(screen.getByText('خان خاندان')).toBeInTheDocument()
+    expect(screen.getByText('شجرہ نسب')).toBeInTheDocument()
+    expect(screen.getByText('اولاد و نسل')).toBeInTheDocument()
+    expect(screen.getByText('علامتی کنجی')).toBeInTheDocument()
+
+    // Switch topbar language selector to Hindi via the compact Language dropdown
+    const langBtn = screen.getByRole('button', { name: 'Language selector' })
+    fireEvent.click(langBtn)
+    const hindiBtn = screen.getByRole('button', { name: 'हिन्दी' })
+    fireEvent.click(hindiBtn)
+    expect(screen.getByText('ख़ान परिवार')).toBeInTheDocument()
+    expect(screen.getByText('वंश वृक्ष')).toBeInTheDocument()
+    expect(screen.getByText('वंशावली')).toBeInTheDocument()
+  })
 })

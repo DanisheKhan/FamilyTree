@@ -35,6 +35,10 @@ export function TreeViewProvider({ children }) {
     personAId: '',
     personBId: '',
   })
+  const [relativesDirectoryState, setRelativesDirectoryState] = useState({
+    open: false,
+    personId: '',
+  })
 
   const controlsRef = useRef(null)
   const highlightTimerRef = useRef(null)
@@ -295,6 +299,20 @@ export function TreeViewProvider({ children }) {
     setRelationFinderState((prev) => ({ ...prev, open: false }))
   }, [setRelationFinderState])
 
+  const openRelativesDirectory = useCallback(
+    (personId = '') => {
+      setRelativesDirectoryState({
+        open: true,
+        personId: personId || activeSelectedId || activeRootId || '',
+      })
+    },
+    [activeSelectedId, activeRootId, setRelativesDirectoryState],
+  )
+
+  const closeRelativesDirectory = useCallback(() => {
+    setRelativesDirectoryState((prev) => ({ ...prev, open: false }))
+  }, [setRelativesDirectoryState])
+
   const openGuide = useCallback(() => setGuideOpen(true), [setGuideOpen])
   const closeGuide = useCallback(() => setGuideOpen(false), [setGuideOpen])
 
@@ -323,6 +341,7 @@ export function TreeViewProvider({ children }) {
       maxDepth,
       guideOpen,
       relationFinderState,
+      relativesDirectoryState,
       selectedPerson: activeSelectedId ? graph.personById.get(activeSelectedId) : null,
       setRootPersonId,
       setHoveredPersonId: handleHoverPerson,
@@ -340,6 +359,8 @@ export function TreeViewProvider({ children }) {
       registerControls,
       openRelationFinder,
       closeRelationFinder,
+      openRelativesDirectory,
+      closeRelativesDirectory,
       openGuide,
       closeGuide,
     }),
@@ -367,6 +388,7 @@ export function TreeViewProvider({ children }) {
       maxDepth,
       guideOpen,
       relationFinderState,
+      relativesDirectoryState,
       setRootPersonId,
       handleHoverPerson,
       setMaxDepth,
@@ -383,6 +405,8 @@ export function TreeViewProvider({ children }) {
       registerControls,
       openRelationFinder,
       closeRelationFinder,
+      openRelativesDirectory,
+      closeRelativesDirectory,
       openGuide,
       closeGuide,
     ],

@@ -12,10 +12,12 @@ import { useToast } from '../../components/ui/useToast'
 import { formatPrecisionDate } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../auth/useSession'
+import { useLanguage } from '../i18n/useLanguage'
 import { useFamilyData, useInvalidateFamilyData } from '../people/useFamilyData'
 
 export function MembersPage() {
   const { user, refreshProfile } = useSession()
+  const { isUrdu, t } = useLanguage()
   const { persons, graph, settings } = useFamilyData()
   const invalidateFamily = useInvalidateFamilyData()
   const queryClient = useQueryClient()
@@ -105,34 +107,38 @@ export function MembersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="KHAN FAMILY - ADMIN"
-        title="Members & Roles"
-        subtitle="Control who can edit the family tree. Invite new accounts in Supabase Auth, then assign Editor or Admin access here."
+        eyebrow={<span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>{t('adminEyebrow')}</span>}
+        title={<span className={isUrdu ? 'font-urdu text-3xl' : ''}>{t('membersRoles')}</span>}
+        subtitle={<span className={isUrdu ? 'font-urdu text-base' : ''}>{t('membersSubtitle')}</span>}
         actions={
           <Chip>
             <span className="font-mono font-semibold">{profiles.length}</span>
-            <span>Accounts</span>
+            <span className={isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}>{t('accountsCount')}</span>
           </Chip>
         }
       />
 
       {/* Default Root Ancestor Setting */}
       <Card className="p-6">
-        <p className="eyebrow">TREE CONFIGURATION</p>
-        <h2 className="mt-1 text-lg font-semibold text-text">Default Tree Root Ancestor</h2>
-        <p className="mt-1 text-sm text-text-muted">
-          This person appears at the top of the Descendants view when anyone opens the site.
+        <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+          {t('treeConfig')}
+        </p>
+        <h2 className={`mt-1 text-lg font-semibold text-text ${isUrdu ? 'font-urdu text-xl' : ''}`}>
+          {t('defaultRootTitle')}
+        </h2>
+        <p className={`mt-1 text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+          {t('defaultRootDesc')}
         </p>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1 sm:max-w-md">
-            <Field label="Default root person">
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('defaultRootLabel')}</span>}>
               <PersonPicker
                 persons={persons}
                 graph={graph}
                 value={effectiveRoot}
                 onChange={setSelectedRootId}
-                placeholder="Select oldest ancestor..."
+                placeholder={t('selectMember')}
               />
             </Field>
           </div>
@@ -140,14 +146,18 @@ export function MembersPage() {
             onClick={handleSaveRoot}
             disabled={updateRootMutation.isPending || !effectiveRoot}
           >
-            {updateRootMutation.isPending ? 'Saving...' : 'Save Default Root'}
+            <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+              {updateRootMutation.isPending ? t('saving') : t('saveDefaultRoot')}
+            </span>
           </Button>
         </div>
       </Card>
 
       {/* Invited accounts list */}
       {profilesQuery.isLoading ? (
-        <Card className="p-8 text-sm text-text-muted">Loading invited accounts...</Card>
+        <Card className={`p-8 text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+          {t('loadingAccounts')}
+        </Card>
       ) : profilesQuery.error ? (
         <EmptyState
           icon={Shield}

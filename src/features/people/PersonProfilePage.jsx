@@ -12,11 +12,13 @@ import {
   Trash2,
   UserPlus,
   Users,
+  UsersRound,
 } from 'lucide-react'
 import { Avatar, EmptyState } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
+import { CulturalRelationBadge } from '../../components/ui/CulturalRelationBadge'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
 import {
@@ -25,8 +27,17 @@ import {
   getFullName,
   getPersonAgeLabel,
 } from '../../lib/format'
+import { listPersonRelativesWithRelations } from '../../lib/relations/culturalKinship'
 import { computePersonRelatives } from '../../lib/relations/kinship'
 import { useSession } from '../auth/useSession'
+import {
+  translateAgeLabel,
+  translateBloodLabel,
+  translateLineageKind,
+  translateSideLabel,
+  translateUnionStatus,
+} from '../i18n/translations'
+import { useLanguage } from '../i18n/useLanguage'
 import {
   AddChildModal,
   AddParentModal,
@@ -72,7 +83,8 @@ export function PersonProfilePage() {
   const { id } = useParams()
   const { canEdit, isAdmin } = useSession()
   const { persons, graph, isLoading } = useFamilyData()
-  const { generationByPersonId, openRelationFinder } = useTreeView()
+  const { generationByPersonId, openRelationFinder, openRelativesDirectory } = useTreeView()
+  const { isUrdu, language, t } = useLanguage()
   const { removeParentChildLink } = useLinkMutations()
   const { deleteUnion } = useUnionMutations()
   const { toast } = useToast()
@@ -153,8 +165,11 @@ export function PersonProfilePage() {
   }
 
   const rels = computePersonRelatives(graph, person.id)
+  const relationByPersonId = new Map(
+    listPersonRelativesWithRelations(graph, person.id).map((r) => [r.person.id, r.relation]),
+  )
   const generation = generationByPersonId.get(person.id)
-  const ageLabel = getPersonAgeLabel(person)
+  const ageLabel = translateAgeLabel(language, getPersonAgeLabel(person))
 
   const handleConfirmUnlink = async () => {
     if (!unlinkConfirm) return
@@ -187,18 +202,30 @@ export function PersonProfilePage() {
       <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
         <Link to="/people" className="inline-flex items-center gap-1 hover:text-primary">
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>People Directory</span>
+          <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+            {t('peopleDirectory')}
+          </span>
         </Link>
         <span>/</span>
-        {generation ? <span>Generation {generation}</span> : <span>Member Profile</span>}
+        {generation ? (
+          <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+            {t('generationN', { count: generation })}
+          </span>
+        ) : (
+          <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('profileBtn')}</span>
+        )}
       </div>
 
       <PageHeader
-        eyebrow={generation ? `KHAN FAMILY · GENERATION ${generation}` : 'KHAN FAMILY · PROFILE'}
+        eyebrow={
+          generation
+            ? `${t('brandName')} · ${t('generationN', { count: generation })}`
+            : `${t('brandName')} · ${t('profileBtn')}`
+        }
         title={getFullName(person)}
         subtitle={
           [
-            person.nickname ? `Known as "${person.nickname}"` : null,
+            person.nickname ? t('knownAs', { nick: person.nickname }) : null,
             formatLifespan(person),
             ageLabel,
           ]
@@ -207,21 +234,33 @@ export function PersonProfilePage() {
         }
         actions={
           <>
+            <Button variant="secondary" onClick={() => openRelativesDirectory(person.id)}>
+              <UsersRound className="h-4 w-4" />
+              <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                {t('relativesTitle')}
+              </span>
+            </Button>
             <Button variant="secondary" onClick={() => openRelationFinder(person.id)}>
               <ArrowLeftRight className="h-4 w-4" />
-              <span>Compare Relation</span>
+              <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                {t('compareRelation')}
+              </span>
             </Button>
             <Link to={`/?focus=${person.id}`}>
               <Button variant="secondary">
                 <GitFork className="h-4 w-4" />
-                <span>Focus in Tree</span>
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {t('focusInTree')}
+                </span>
               </Button>
             </Link>
             {canEdit ? (
               <Link to={`/people/${person.id}/edit`}>
                 <Button>
                   <Pencil className="h-4 w-4" />
-                  <span>Edit Person</span>
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                    {t('editPerson')}
+                  </span>
                 </Button>
               </Link>
             ) : null}
@@ -249,46 +288,60 @@ export function PersonProfilePage() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={person.is_living ? 'living' : 'deceased'}>
-                  {person.is_living ? 'Living' : 'Deceased'}
+                <Badge tone={person.is_living ? 'living' : 'deceased'} className={isUrdu ? 'font-urdu text-xs' : ''}>
+                  {person.is_living ? t('living') : t('deceased')}
                 </Badge>
-                <Badge tone="neutral" className="capitalize">
-                  {person.gender}
+                <Badge tone="neutral" className={`capitalize ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+                  {person.gender === 'female' ? t('female') : t('male')}
                 </Badge>
-                {generation ? <Badge tone="primary">Generation {generation}</Badge> : null}
+                {generation ? (
+                  <Badge tone="primary" className={isUrdu ? 'font-urdu text-xs' : ''}>
+                    {t('generationN', { count: generation })}
+                  </Badge>
+                ) : null}
               </div>
 
               <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <dt className="eyebrow">Born</dt>
+                  <dt className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                    {t('born')}
+                  </dt>
                   <dd className="mt-0.5 font-mono text-text">
                     {person.birth_date
                       ? formatPrecisionDate(person.birth_date, person.birth_precision)
-                      : 'Unknown'}
+                      : t('unknown')}
                   </dd>
                 </div>
 
                 {!person.is_living ? (
                   <div>
-                    <dt className="eyebrow">Died</dt>
+                    <dt className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                      {t('died')}
+                    </dt>
                     <dd className="mt-0.5 font-mono text-text">
-                      {person.death_date ? formatPrecisionDate(person.death_date, 'day') : 'Unknown'}
+                      {person.death_date ? formatPrecisionDate(person.death_date, 'day') : t('unknown')}
                     </dd>
                   </div>
                 ) : null}
 
                 <div>
-                  <dt className="eyebrow">Birth place</dt>
+                  <dt className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                    {t('birthPlace')}
+                  </dt>
                   <dd className="mt-0.5 text-text">{person.birth_place || '—'}</dd>
                 </div>
 
                 <div>
-                  <dt className="eyebrow">Current city</dt>
+                  <dt className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                    {t('currentCity')}
+                  </dt>
                   <dd className="mt-0.5 text-text">{person.current_city || '—'}</dd>
                 </div>
 
                 <div>
-                  <dt className="eyebrow">Occupation</dt>
+                  <dt className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                    {t('occupation')}
+                  </dt>
                   <dd className="mt-0.5 text-text">{person.occupation || '—'}</dd>
                 </div>
               </dl>
@@ -309,7 +362,9 @@ export function PersonProfilePage() {
                 onClick={() => setModalState({ type: 'parent' })}
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Add Parent</span>
+                <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                  {t('addParent')}
+                </span>
               </Button>
               <Button
                 variant="secondary"
@@ -317,7 +372,9 @@ export function PersonProfilePage() {
                 onClick={() => setModalState({ type: 'spouse' })}
               >
                 <Heart className="h-3.5 w-3.5" />
-                <span>Add Spouse</span>
+                <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                  {t('addSpouse')}
+                </span>
               </Button>
               <Button
                 variant="secondary"
@@ -325,7 +382,9 @@ export function PersonProfilePage() {
                 onClick={() => setModalState({ type: 'child' })}
               >
                 <UserPlus className="h-3.5 w-3.5" />
-                <span>Add Child</span>
+                <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                  {t('addChild')}
+                </span>
               </Button>
               <Button
                 variant="secondary"
@@ -333,7 +392,9 @@ export function PersonProfilePage() {
                 onClick={() => setModalState({ type: 'sibling' })}
               >
                 <Users className="h-3.5 w-3.5" />
-                <span>Add Sibling</span>
+                <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                  {t('addSibling')}
+                </span>
               </Button>
             </div>
           ) : null}
@@ -345,7 +406,9 @@ export function PersonProfilePage() {
         <Card className="p-5">
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-primary" />
-            <p className="eyebrow">LIFE TIMELINE</p>
+            <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+              {t('lifeTimeline')}
+            </p>
           </div>
           <ol className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {timelineEvents.map((ev) => (
@@ -364,17 +427,20 @@ export function PersonProfilePage() {
       {/* Relative sections */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {rels.parents.length > 0 ? (
-          <RelativeSection title="PARENTS">
+          <RelativeSection title={language === 'en' ? 'PARENTS' : t('parents')}>
             {rels.parents.map((p) => (
               <RelativeLinkRow
                 key={p.parentId}
                 person={p.person}
                 badge={
-                  p.kind !== 'biological' ? (
-                    <Badge tone="neutral" className="capitalize">
-                      {p.kind}
-                    </Badge>
-                  ) : null
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <CulturalRelationBadge relation={relationByPersonId.get(p.parentId)} compact />
+                    {p.kind !== 'biological' ? (
+                      <Badge tone="neutral" className={`capitalize ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+                        {translateLineageKind(language, p.kind)}
+                      </Badge>
+                    ) : null}
+                  </div>
                 }
                 action={
                   isAdmin ? (
@@ -400,7 +466,7 @@ export function PersonProfilePage() {
         ) : null}
 
         {rels.spouses.length > 0 ? (
-          <RelativeSection title="SPOUSES">
+          <RelativeSection title={language === 'en' ? 'SPOUSES' : t('spouses')}>
             {rels.spouses.map((sp) => {
               const startText = sp.union.start_date
                 ? formatPrecisionDate(sp.union.start_date, 'day')
@@ -420,12 +486,17 @@ export function PersonProfilePage() {
                   person={sp.person}
                   subtext={unionDates}
                   badge={
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <CulturalRelationBadge relation={relationByPersonId.get(sp.spouseId)} compact />
                       {sp.bloodRelation ? (
-                        <Badge tone="warning">{sp.bloodRelation}</Badge>
+                        <Badge tone="warning" className={isUrdu ? 'font-urdu text-xs' : ''}>
+                          {translateBloodLabel(language, sp.bloodRelation)}
+                        </Badge>
                       ) : null}
-                      <Badge tone="neutral" className="capitalize">
-                        {sp.union.status}
+                      <Badge tone="neutral" className={`capitalize ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+                        {language === 'en'
+                          ? sp.union.status
+                          : translateUnionStatus(language, sp.union.status)}
                       </Badge>
                     </div>
                   }
@@ -468,26 +539,31 @@ export function PersonProfilePage() {
         ) : null}
 
         {rels.childrenByUnion.length > 0 ? (
-          <RelativeSection title="CHILDREN">
+          <RelativeSection title={language === 'en' ? 'CHILDREN' : t('children')}>
             {rels.childrenByUnion.map((group) => (
               <div key={group.key} className="space-y-2">
                 {group.otherParent ? (
-                  <p className="text-xs font-medium text-text-muted">
-                    With {getFullName(group.otherParent)}
+                  <p className={`text-xs font-medium text-text-muted ${isUrdu ? 'font-urdu text-sm' : ''}`}>
+                    {t('withOtherParent', { name: getFullName(group.otherParent) })}
                   </p>
                 ) : rels.childrenByUnion.length > 1 ? (
-                  <p className="text-xs font-medium text-text-muted">Other / single parent</p>
+                  <p className={`text-xs font-medium text-text-muted ${isUrdu ? 'font-urdu text-sm' : ''}`}>
+                    {t('otherSingleParent')}
+                  </p>
                 ) : null}
                 {group.children.map((c) => (
                   <RelativeLinkRow
                     key={c.childId}
                     person={c.person}
                     badge={
-                      c.kind !== 'biological' ? (
-                        <Badge tone="neutral" className="capitalize">
-                          {c.kind}
-                        </Badge>
-                      ) : null
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <CulturalRelationBadge relation={relationByPersonId.get(c.childId)} compact />
+                        {c.kind !== 'biological' ? (
+                          <Badge tone="neutral" className={`capitalize ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+                            {translateLineageKind(language, c.kind)}
+                          </Badge>
+                        ) : null}
+                      </div>
                     }
                     action={
                       isAdmin ? (
@@ -515,15 +591,25 @@ export function PersonProfilePage() {
         ) : null}
 
         {rels.siblings.length > 0 ? (
-          <RelativeSection title="SIBLINGS">
+          <RelativeSection title={language === 'en' ? 'SIBLINGS' : t('siblings')}>
             {rels.siblings.map((sib) => (
               <RelativeLinkRow
                 key={sib.person.id}
                 person={sib.person}
                 badge={
-                  <Badge tone={sib.siblingType === 'Half' ? 'warning' : 'neutral'}>
-                    {sib.siblingType === 'Sibling' ? 'Sibling' : `${sib.siblingType} sibling`}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <CulturalRelationBadge relation={relationByPersonId.get(sib.person.id)} compact />
+                    <Badge tone={sib.siblingType === 'Half' ? 'warning' : 'neutral'} className={isUrdu ? 'font-urdu text-xs' : ''}>
+                      {language === 'en'
+                        ? sib.siblingType === 'Sibling'
+                          ? 'Sibling'
+                          : `${sib.siblingType} sibling`
+                        : translateBloodLabel(
+                            language,
+                            sib.siblingType === 'Half' ? 'Half siblings' : 'Full siblings',
+                          )}
+                    </Badge>
+                  </div>
                 }
               />
             ))}
@@ -531,41 +617,63 @@ export function PersonProfilePage() {
         ) : null}
 
         {rels.unclesAunts.length > 0 ? (
-          <RelativeSection title="UNCLES & AUNTS">
+          <RelativeSection title={language === 'en' ? 'UNCLES & AUNTS' : t('unclesAunts')}>
             {rels.unclesAunts.map((ua) => (
               <RelativeLinkRow
                 key={ua.person.id}
                 person={ua.person}
-                badge={<Badge tone="neutral">{ua.side}</Badge>}
+                badge={
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <CulturalRelationBadge relation={relationByPersonId.get(ua.person.id)} compact />
+                    <Badge tone="neutral" className={isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}>
+                      {translateSideLabel(language, ua.side)}
+                    </Badge>
+                  </div>
+                }
               />
             ))}
           </RelativeSection>
         ) : null}
 
         {rels.cousins.length > 0 ? (
-          <RelativeSection title="COUSINS">
+          <RelativeSection title={language === 'en' ? 'COUSINS' : t('cousins')}>
             {rels.cousins.map((c) => (
               <RelativeLinkRow
                 key={c.person.id}
                 person={c.person}
-                badge={<Badge tone="neutral">{c.label}</Badge>}
+                badge={
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <CulturalRelationBadge relation={relationByPersonId.get(c.person.id)} compact />
+                    <Badge tone="neutral" className={isUrdu ? 'font-urdu text-xs' : ''}>
+                      {translateBloodLabel(language, c.label)}
+                    </Badge>
+                  </div>
+                }
               />
             ))}
           </RelativeSection>
         ) : null}
 
         {rels.grandparents.length > 0 ? (
-          <RelativeSection title="GRANDPARENTS">
+          <RelativeSection title={language === 'en' ? 'GRANDPARENTS' : t('grandparents')}>
             {rels.grandparents.map((gp) => (
-              <RelativeLinkRow key={gp.id} person={gp} />
+              <RelativeLinkRow
+                key={gp.id}
+                person={gp}
+                badge={<CulturalRelationBadge relation={relationByPersonId.get(gp.id)} compact />}
+              />
             ))}
           </RelativeSection>
         ) : null}
 
         {rels.grandchildren.length > 0 ? (
-          <RelativeSection title="GRANDCHILDREN">
+          <RelativeSection title={language === 'en' ? 'GRANDCHILDREN' : t('grandchildren')}>
             {rels.grandchildren.map((gc) => (
-              <RelativeLinkRow key={gc.id} person={gc} />
+              <RelativeLinkRow
+                key={gc.id}
+                person={gc}
+                badge={<CulturalRelationBadge relation={relationByPersonId.get(gc.id)} compact />}
+              />
             ))}
           </RelativeSection>
         ) : null}

@@ -14,11 +14,16 @@ import {
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { CulturalRelationBadge } from '../../components/ui/CulturalRelationBadge'
 import { Modal } from '../../components/ui/Modal'
 import { formatLifespan, getFullName } from '../../lib/format'
+import { getCulturalRelation } from '../../lib/relations/culturalKinship'
 import { computeGenerationDepths, findRelationshipPath } from '../../lib/relations/kinship'
+import { translateBloodLabel, translateStepLabel } from '../i18n/translations'
+import { useLanguage } from '../i18n/useLanguage'
 
-function PersonSlotCard({ label, person, generation, isActive, onClick, onClear }) {
+function PersonSlotCard({ label, clearAriaLabel, person, generation, isActive, onClick, onClear }) {
+  const { isUrdu, t } = useLanguage()
   return (
     <div
       role="button"
@@ -48,7 +53,9 @@ function PersonSlotCard({ label, person, generation, isActive, onClick, onClear 
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="eyebrow text-[10px]">{label}</span>
+            <span className={`eyebrow text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+              {label}
+            </span>
             {generation ? (
               <span className="rounded bg-surface-muted px-1 py-0 font-mono text-[9.5px] font-semibold text-text-muted">
                 G{generation}
@@ -63,8 +70,8 @@ function PersonSlotCard({ label, person, generation, isActive, onClick, onClear 
               </div>
             </>
           ) : (
-            <div className="mt-0.5 truncate text-xs font-medium text-text-muted">
-              Click to choose member...
+            <div className={`mt-0.5 truncate text-xs font-medium text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+              {t('clickToChooseMember')}
             </div>
           )}
         </div>
@@ -74,7 +81,7 @@ function PersonSlotCard({ label, person, generation, isActive, onClick, onClear 
         {person && onClear ? (
           <button
             type="button"
-            aria-label={`Clear ${label.toLowerCase()}`}
+            aria-label={clearAriaLabel}
             onClick={(e) => {
               e.stopPropagation()
               onClear()
@@ -86,12 +93,14 @@ function PersonSlotCard({ label, person, generation, isActive, onClick, onClear 
         ) : null}
         <span
           className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
+            isUrdu ? 'font-urdu text-xs leading-none' : ''
+          } ${
             isActive
               ? 'bg-primary text-white'
               : 'bg-surface-muted text-text-muted group-hover:text-text'
           }`}
         >
-          {isActive ? 'Picking' : person ? 'Change' : 'Select'}
+          {isActive ? t('picking') : person ? t('change') : t('select')}
         </span>
       </div>
     </div>
@@ -107,6 +116,7 @@ function RelationFinderBody({
   onFocusPerson,
 }) {
   const navigate = useNavigate()
+  const { language, isUrdu, t } = useLanguage()
   const [personAId, setPersonAId] = useState(initialPersonAId || persons[0]?.id || '')
   const [personBId, setPersonBId] = useState(initialPersonBId || '')
   const [pickingSlot, setPickingSlot] = useState(() =>
@@ -128,6 +138,11 @@ function RelationFinderBody({
   const result = useMemo(() => {
     if (!personAId || !personBId) return null
     return findRelationshipPath(graph, personAId, personBId)
+  }, [graph, personAId, personBId])
+
+  const culturalRelation = useMemo(() => {
+    if (!personAId || !personBId || personAId === personBId) return null
+    return getCulturalRelation(graph, personAId, personBId)
   }, [graph, personAId, personBId])
 
   const excludedId = pickingSlot === 'A' ? personBId : pickingSlot === 'B' ? personAId : ''
@@ -175,7 +190,8 @@ function RelationFinderBody({
       {/* Two-slot Person Selector Header */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
         <PersonSlotCard
-          label="First person"
+          label={t('firstPerson')}
+          clearAriaLabel="Clear first person"
           person={personA}
           generation={personA ? generationMap.get(personA.id) : null}
           isActive={pickingSlot === 'A'}
@@ -202,7 +218,8 @@ function RelationFinderBody({
         </div>
 
         <PersonSlotCard
-          label="Second person"
+          label={t('secondPerson')}
+          clearAriaLabel="Clear second person"
           person={personB}
           generation={personB ? generationMap.get(personB.id) : null}
           isActive={pickingSlot === 'B'}
@@ -221,16 +238,16 @@ function RelationFinderBody({
       {pickingSlot ? (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
           <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-muted/45 px-3.5 py-2.5">
-            <span className="text-xs font-semibold text-text">
-              {pickingSlot === 'A' ? 'Choose first person' : 'Choose second person'}
+            <span className={`text-xs font-semibold text-text ${isUrdu ? 'font-urdu text-sm' : ''}`}>
+              {pickingSlot === 'A' ? t('chooseFirstPerson') : t('chooseSecondPerson')}
             </span>
             {personA && personB ? (
               <button
                 type="button"
                 onClick={() => setPickingSlot(null)}
-                className="cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-surface"
+                className={`cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-surface ${isUrdu ? 'font-urdu' : ''}`}
               >
-                Back to result
+                {t('backToResult')}
               </button>
             ) : null}
           </div>
@@ -243,17 +260,18 @@ function RelationFinderBody({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, nickname, or city..."
+                placeholder={t('filterMembersToCompare')}
+                dir={isUrdu ? 'rtl' : 'ltr'}
                 aria-label="Filter family members to compare"
-                className="h-9 w-full rounded-xl border border-border bg-surface-muted/55 pr-3 pl-9 text-sm text-text placeholder:text-text-muted/70 focus:border-primary focus:bg-surface focus:outline-none"
+                className={`h-9 w-full rounded-xl border border-border bg-surface-muted/55 pr-3 pl-9 text-sm text-text placeholder:text-text-muted/70 focus:border-primary focus:bg-surface focus:outline-none ${isUrdu ? 'font-urdu' : ''}`}
               />
             </div>
           </div>
 
           <div className="max-h-64 divide-y divide-border overflow-y-auto">
             {filteredPeople.length === 0 ? (
-              <div className="px-4 py-8 text-center text-sm text-text-muted">
-                No matching family member found.
+              <div className={`px-4 py-8 text-center text-sm text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+                {t('noMatchFound')}
               </div>
             ) : (
               filteredPeople.map((p) => {
@@ -304,24 +322,40 @@ function RelationFinderBody({
         <div className="rounded-2xl border border-border bg-surface-muted/45 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="eyebrow">RELATIONSHIP SUMMARY</p>
-              <div className="mt-1 flex items-center gap-2">
+              <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                {t('relationshipSummary')}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
                 <Sparkles className="h-4 w-4 text-accent" />
-                <span className="text-lg font-bold text-text">
-                  {result.bloodLabel || 'Connected relatives'}
+                <span className={`text-lg font-bold text-text ${isUrdu ? 'font-urdu text-xl' : ''}`}>
+                  {result.bloodLabel
+                    ? translateBloodLabel(language, result.bloodLabel)
+                    : t('connectedRelatives')}
                 </span>
               </div>
+              {culturalRelation ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+                  <span>
+                    <strong className="text-text">{getFullName(personB)}</strong> &rarr;{' '}
+                    <strong className="text-text">{getFullName(personA)}</strong>:
+                  </span>
+                  <CulturalRelationBadge relation={culturalRelation} />
+                </div>
+              ) : null}
             </div>
             {result.steps.length > 0 ? (
-              <Badge tone="primary">
-                {result.steps.length} {result.steps.length === 1 ? 'step' : 'steps'}
+              <Badge tone="primary" className={isUrdu ? 'font-urdu text-xs' : ''}>
+                {result.steps.length}{' '}
+                {result.steps.length === 1 ? t('stepSingular') : t('stepPlural')}
               </Badge>
             ) : null}
           </div>
 
           {result.steps.length > 0 ? (
             <div className="mt-4 space-y-2">
-              <p className="eyebrow">CONNECTION PATH</p>
+              <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                {t('connectionPath')}
+              </p>
               <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
                 {result.steps.map((step, idx) => (
                   <div
@@ -340,9 +374,9 @@ function RelationFinderBody({
                       <span>{getFullName(step.from)}</span>
                     </button>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-primary">
+                    <span className={`inline-flex items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-primary ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}>
                       <ArrowRight className="h-3 w-3" />
-                      <span>{step.relationLabel}</span>
+                      <span>{translateStepLabel(language, step.relationLabel)}</span>
                     </span>
 
                     <button
@@ -361,7 +395,9 @@ function RelationFinderBody({
               </div>
             </div>
           ) : (
-            <p className="mt-3 text-sm text-text-muted">{result.summary}</p>
+            <p className={`mt-3 text-sm text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+              {result.summary ? t('noPathRecorded') : ''}
+            </p>
           )}
 
           <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
@@ -374,7 +410,9 @@ function RelationFinderBody({
               }}
             >
               <Crosshair className="h-3.5 w-3.5" />
-              <span>Focus {personA.first_name}</span>
+              <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                {t('focusPersonBtn', { name: personA.first_name })}
+              </span>
             </Button>
             <Button
               size="sm"
@@ -384,7 +422,9 @@ function RelationFinderBody({
               }}
             >
               <GitFork className="h-3.5 w-3.5" />
-              <span>Focus {personB.first_name}</span>
+              <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
+                {t('focusPersonBtn', { name: personB.first_name })}
+              </span>
             </Button>
           </div>
         </div>
@@ -402,13 +442,20 @@ export function RelationFinderModal({
   initialPersonBId,
   onFocusPerson,
 }) {
+  const { isUrdu, t } = useLanguage()
   return (
     <Modal
       open={open}
       onClose={onClose}
       maxWidth="max-w-2xl"
-      title="Relationship Finder"
-      subtitle="Trace blood ties, cousin degrees, and marriage links between any two family members."
+      title={
+        <span className={isUrdu ? 'font-urdu text-xl' : ''}>{t('relationshipFinder')}</span>
+      }
+      subtitle={
+        <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+          {t('relationshipFinderSubtitle')}
+        </span>
+      }
     >
       {open ? (
         <RelationFinderBody

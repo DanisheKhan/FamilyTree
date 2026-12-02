@@ -5,6 +5,12 @@ import { Badge } from '../../components/ui/Badge'
 import { formatPrecisionDate, getFullName } from '../../lib/format'
 import { buildRoundedStepPath, buildTopArchPath } from '../../lib/treeLayout/connectorPath'
 import { CARD_HEIGHT, ROW_HEIGHT } from '../../lib/treeLayout/householdTree'
+import {
+  translateBloodLabel,
+  translateLineageKind,
+  translateUnionStatus,
+} from '../i18n/translations'
+import { useLanguage } from '../i18n/useLanguage'
 import { PersonCard } from './PersonCard'
 
 export const TREE_MIN_SCALE = 0.2
@@ -54,45 +60,36 @@ function formatUnionDateRange(union) {
   return ''
 }
 
-function getUnionStatusLabel(status) {
-  if (status === 'widowed') return 'Widowed Union'
-  if (status === 'divorced') return 'Divorced'
-  if (status === 'separated') return 'Separated'
-  return 'Married'
-}
-
 function getUnionStatusTone(status) {
   if (status === 'married') return 'living'
   if (status === 'divorced' || status === 'separated') return 'warning'
   return 'neutral'
 }
 
-function getChildKindLabel(kind) {
-  if (kind === 'adopted') return 'Adopted Child'
-  if (kind === 'step') return 'Step Child'
-  if (kind === 'foster') return 'Foster Child'
-  return 'Biological Child'
-}
-
 function UnionPill({ x, y, label }) {
+  const { language, isUrdu } = useLanguage()
   if (!label) return null
+  const localized = translateBloodLabel(language, label)
   return (
     <div
-      title={`Blood relation: ${label}`}
+      title={localized}
       style={{
         left: `${x}px`,
         top: `${y - 18}px`,
         transform: 'translate(-50%, -50%)',
       }}
-      className="pointer-events-none absolute z-10 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2.5 py-0.5 text-[10px] font-semibold text-[#8A5A00] shadow-xs ring-2 ring-bg"
+      className={`pointer-events-none absolute z-10 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2.5 text-[10px] font-semibold text-[#8A5A00] shadow-xs ring-2 ring-bg ${
+        isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10.5px] leading-[1.5]' : 'py-0.5'
+      }`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true" />
-      <span>{label}</span>
+      <span>{localized}</span>
     </div>
   )
 }
 
 function LinkKindBadge({ x, y, kind }) {
+  const { language, isUrdu } = useLanguage()
   if (!kind || kind === 'biological') return null
   return (
     <div
@@ -101,9 +98,11 @@ function LinkKindBadge({ x, y, kind }) {
         top: `${y - 16}px`,
         transform: 'translate(-50%, -50%)',
       }}
-      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2 py-0 text-[9.5px] font-semibold capitalize text-[#8A5A00] shadow-xs ring-2 ring-bg"
+      className={`pointer-events-none absolute z-10 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2 text-[9.5px] font-semibold capitalize text-[#8A5A00] shadow-xs ring-2 ring-bg ${
+        isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.5]' : 'py-0'
+      }`}
     >
-      {kind}
+      {translateLineageKind(language, kind)}
     </div>
   )
 }
@@ -165,6 +164,7 @@ function UnionMarker({ x, y, status, isActive }) {
 }
 
 function RelationHoverCard({ hoveredEdge, containerSize }) {
+  const { isUrdu } = useLanguage()
   if (!hoveredEdge) return null
 
   const maxW = containerSize.width || 900
@@ -183,11 +183,11 @@ function RelationHoverCard({ hoveredEdge, containerSize }) {
       className="pointer-events-none absolute z-30 w-68 rounded-2xl border border-border bg-surface p-3 text-left shadow-xl"
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge tone={hoveredEdge.statusTone} className="text-[10.5px]">
+        <Badge tone={hoveredEdge.statusTone} className={`text-[10.5px] ${isUrdu ? 'font-urdu text-xs' : ''}`}>
           {hoveredEdge.statusLabel}
         </Badge>
         {hoveredEdge.bloodLabel ? (
-          <Badge tone="warning" className="text-[10.5px]">
+          <Badge tone="warning" className={`text-[10.5px] ${isUrdu ? 'font-urdu text-xs' : ''}`}>
             {hoveredEdge.bloodLabel}
           </Badge>
         ) : null}
@@ -196,7 +196,9 @@ function RelationHoverCard({ hoveredEdge, containerSize }) {
       <div className="mt-1.5 text-xs font-semibold text-text">{hoveredEdge.title}</div>
 
       {hoveredEdge.detail ? (
-        <div className="mt-1 text-[11px] leading-snug text-text-muted">{hoveredEdge.detail}</div>
+        <div className={`mt-1 text-[11px] leading-snug text-text-muted ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+          {hoveredEdge.detail}
+        </div>
       ) : null}
     </div>
   )
@@ -268,13 +270,16 @@ function TreeMinimap({ layout, transformState, containerSize, onPanToCanvasPoint
 }
 
 function TreeLegendPopover({ onClose, onOpenFullGuide }) {
+  const { isUrdu, t } = useLanguage()
   return (
     <div
       data-no-canvas-wheel="true"
       className="mb-2 w-80 rounded-2xl border border-border bg-surface p-4 text-xs shadow-xl"
     >
       <div className="flex items-center justify-between border-b border-border pb-2.5">
-        <span className="eyebrow">LINES &amp; RELATIONS KEY</span>
+        <span className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+          {t('guideTitle')}
+        </span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -285,31 +290,31 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
             className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] font-semibold text-primary hover:bg-primary hover:text-white"
           >
             <BookOpen className="h-3 w-3" />
-            <span>Full Guide</span>
+            <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('guide')}</span>
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg px-2 py-1 text-[11px] font-medium text-text-muted hover:bg-surface-muted"
+            className={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-medium text-text-muted hover:bg-surface-muted ${isUrdu ? 'font-urdu text-xs' : ''}`}
           >
-            Close
+            {t('close')}
           </button>
         </div>
       </div>
 
-      <div className="mt-3 space-y-2.5 text-[11.5px] text-text-muted">
+      <div className={`mt-3 space-y-2.5 text-[11.5px] text-text-muted ${isUrdu ? 'font-urdu text-xs' : ''}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-3.5 w-1.5 rounded-full bg-[var(--male-bar)]" />
-            <span className="font-medium text-text">Male</span>
+            <span className="font-medium text-text">{t('male')}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3.5 w-1.5 rounded-full bg-[var(--female-bar)]" />
-            <span className="font-medium text-text">Female</span>
+            <span className="font-medium text-text">{t('female')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-accent" />
-            <span className="font-medium text-text">Living</span>
+            <span className="font-medium text-text">{t('living')}</span>
           </div>
         </div>
 
@@ -319,7 +324,7 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
             <circle cx="19" cy="7" r="4" fill="var(--surface)" stroke="var(--primary)" strokeWidth="1.7" />
             <circle cx="19" cy="7" r="1.5" fill="var(--accent)" />
           </svg>
-          <span>Married (active union)</span>
+          <span>{t('guideMarriedTitle')}</span>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -336,7 +341,7 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
               strokeWidth="1.6"
             />
           </svg>
-          <span>Widowed union</span>
+          <span>{t('guideWidowedTitle')}</span>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -351,7 +356,7 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
               strokeDasharray="4 3"
             />
           </svg>
-          <span>Divorced / Separated</span>
+          <span>{t('guideDivorcedTitle')}</span>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -366,12 +371,12 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
               strokeDasharray="4 3"
             />
           </svg>
-          <span>Adopted / Step / Foster child stem</span>
+          <span>{t('guideAdoptedTitle')} / {t('guideStepTitle')}</span>
         </div>
 
         <div className="flex items-center gap-2.5">
           <span className="inline-block h-3.5 w-9 shrink-0 rounded border border-dashed border-primary/60 bg-surface-duplicate" />
-          <span>Cousin spouse link (click to jump)</span>
+          <span>{t('guideLinkedTitle')}</span>
         </div>
       </div>
     </div>
@@ -400,6 +405,7 @@ export function TreeCanvas({
   onOpenGuide,
   registerControls,
 }) {
+  const { language, isUrdu, t } = useLanguage()
   const transformRef = useRef(null)
   const containerRef = useRef(null)
   const wheelAnimRef = useRef({
@@ -459,7 +465,9 @@ export function TreeCanvas({
       const dateStr = formatUnionDateRange(resolvedUnion)
       const parts = [
         dateStr || null,
-        childCount > 0 ? `${childCount} ${childCount === 1 ? 'child' : 'children'}` : null,
+        childCount > 0
+          ? t(childCount === 1 ? 'hoverChildSingular' : 'hoverChildren', { count: childCount })
+          : null,
         resolvedUnion?.notes || null,
       ].filter(Boolean)
 
@@ -467,13 +475,13 @@ export function TreeCanvas({
         edgeKey,
         kind: 'union',
         title: `${getFullName(p1)} & ${getFullName(p2)}`,
-        statusLabel: getUnionStatusLabel(status),
+        statusLabel: translateUnionStatus(language, status),
         statusTone: getUnionStatusTone(status),
-        bloodLabel: bloodLabel || null,
-        detail: parts.join(' · ') || 'Hover cards or click to inspect family members.',
+        bloodLabel: bloodLabel ? translateBloodLabel(language, bloodLabel) : null,
+        detail: parts.join(' · ') || t('guideHoverDesc'),
       }
     },
-    [graph],
+    [graph, language, t],
   )
 
   const buildLineageHoverPayload = useCallback(
@@ -485,26 +493,29 @@ export function TreeCanvas({
         ? `${getFullName(parent)} & ${getFullName(spouse)}`
         : getFullName(parent)
 
-      let detail = 'Direct biological parent-child lineage.'
+      let detail = t('guideBioDesc')
       if (kind === 'adopted') {
-        detail = 'Adopted into the family (excluded from genetic cousin degree).'
-      } else if (kind === 'step') {
-        detail = 'Step parent-child relationship.'
-      } else if (kind === 'foster') {
-        detail = 'Foster parent-child relationship.'
+        detail = t('guideAdoptedDesc')
+      } else if (kind === 'step' || kind === 'foster') {
+        detail = t('guideStepDesc')
       }
+
+      const statusLabel =
+        kind === 'biological'
+          ? t('guideBioTitle')
+          : `${translateLineageKind(language, kind)}`
 
       return {
         edgeKey,
         kind: 'lineage',
         title: `${parentsText} → ${getFullName(child)}`,
-        statusLabel: getChildKindLabel(kind),
+        statusLabel,
         statusTone: kind && kind !== 'biological' ? 'warning' : 'neutral',
         bloodLabel: null,
         detail,
       }
     },
-    [graph],
+    [graph, language, t],
   )
 
   useEffect(() => {
@@ -1137,19 +1148,22 @@ export function TreeCanvas({
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-text transition-colors hover:bg-surface-muted"
           >
             <Info className="h-3.5 w-3.5 text-primary" />
-            <span>Lines Key</span>
+            <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('linesKey')}</span>
           </button>
           <span className="text-border" aria-hidden="true">|</span>
           <button
             type="button"
             onClick={onOpenGuide}
+            title="Lines and relations visual guide"
             className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-primary transition-colors hover:bg-surface-muted"
           >
             <BookOpen className="h-3 w-3" />
-            <span>Guide</span>
+            <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('guide')}</span>
           </button>
-          <span className="hidden text-border md:inline" aria-hidden="true">|</span>
-          <span className="hidden pr-2 md:inline">Hover lines for relation · Scroll to zoom</span>
+          <span className="hidden text-border xl:inline" aria-hidden="true">|</span>
+          <span className={`hidden pr-2 xl:inline ${isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}`}>
+            {t('hoverHint')}
+          </span>
         </div>
       </div>
 
@@ -1210,7 +1224,9 @@ export function TreeCanvas({
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
           >
             <Maximize2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Fit</span>
+            <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
+              {t('fit')}
+            </span>
           </button>
           <button
             type="button"

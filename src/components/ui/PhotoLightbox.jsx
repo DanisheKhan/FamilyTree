@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, X } from 'lucide-react'
+import { useLanguage } from '../../features/i18n/useLanguage'
 import { formatLifespan, getFullName } from '../../lib/format'
 import { getPersonPhotoUrl } from '../../lib/storage'
 import { PhotoLightboxContext } from './photoLightboxContext'
 
 export function PhotoLightboxProvider({ children }) {
   const [targetPerson, setTargetPerson] = useState(null)
+  const { isUrdu, t } = useLanguage()
 
   const openPhoto = useCallback((person) => {
     if (!person?.photo_path) return
@@ -86,7 +88,9 @@ export function PhotoLightboxProvider({ children }) {
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-muted/50 px-2.5 text-xs font-medium text-text-muted transition-colors hover:border-primary/40 hover:bg-surface-muted hover:text-primary"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Original</span>
+                  <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}>
+                    {t('openOriginal')}
+                  </span>
                 </a>
                 <button
                   type="button"

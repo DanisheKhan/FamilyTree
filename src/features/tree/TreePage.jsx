@@ -4,6 +4,7 @@ import { Check, ChevronDown, Expand, GitFork, Layers, RotateCcw } from 'lucide-r
 import { PersonPicker } from '../../components/PersonPicker'
 import { EmptyState } from '../../components/ui/Avatar'
 import { useSession } from '../auth/useSession'
+import { useLanguage } from '../i18n/useLanguage'
 import {
   AddChildModal,
   AddParentModal,
@@ -16,6 +17,7 @@ import { TreeCanvas } from './TreeCanvas'
 import { useTreeView } from './treeSidebarContext'
 
 function DepthSelector({ generationsCount, maxDepth, onChange }) {
+  const { isUrdu, t } = useLanguage()
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
 
@@ -31,15 +33,17 @@ function DepthSelector({ generationsCount, maxDepth, onChange }) {
   }, [open])
 
   const options = [
-    { value: null, label: `All ${generationsCount} Gens` },
+    { value: null, label: t('allGensLabel', { count: generationsCount }) },
     ...Array.from({ length: generationsCount - 1 }, (_, i) => ({
       value: i + 2,
-      label: `${i + 2} Generations`,
+      label: t('nGenerations', { count: i + 2 }),
     })),
   ]
 
   const activeLabel =
-    maxDepth === null ? `All ${generationsCount} Gens` : `${maxDepth} Gens`
+    maxDepth === null
+      ? t('allGensLabel', { count: generationsCount })
+      : t('nGensShort', { count: maxDepth })
 
   return (
     <div ref={containerRef} className="relative">
@@ -50,7 +54,9 @@ function DepthSelector({ generationsCount, maxDepth, onChange }) {
         className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted/60"
       >
         <Layers className="h-3.5 w-3.5 text-text-muted" />
-        <span className="whitespace-nowrap">{activeLabel}</span>
+        <span className={`whitespace-nowrap ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
+          {activeLabel}
+        </span>
         <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
       </button>
 
@@ -84,6 +90,7 @@ function DepthSelector({ generationsCount, maxDepth, onChange }) {
 export function TreePage() {
   const navigate = useNavigate()
   const { canEdit } = useSession()
+  const { isUrdu, t } = useLanguage()
   const {
     persons,
     graph,
@@ -116,6 +123,7 @@ export function TreePage() {
     handleDoubleClickCard,
     registerControls,
     openRelationFinder,
+    openRelativesDirectory,
     openGuide,
   } = useTreeView()
 
@@ -166,23 +174,27 @@ export function TreePage() {
                 type="button"
                 onClick={switchToDescendants}
                 className={`flex h-full cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-medium transition-all ${
+                  isUrdu ? 'font-urdu text-sm leading-none' : ''
+                } ${
                   viewMode === 'descendants'
                     ? 'bg-surface font-semibold text-text shadow-xs'
                     : 'text-text-muted hover:text-text'
                 }`}
               >
-                Descendants
+                {t('descendants')}
               </button>
               <button
                 type="button"
                 onClick={() => switchToFocus()}
                 className={`flex h-full cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-medium transition-all ${
+                  isUrdu ? 'font-urdu text-sm leading-none' : ''
+                } ${
                   viewMode === 'focus'
                     ? 'bg-surface font-semibold text-text shadow-xs'
                     : 'text-text-muted hover:text-text'
                 }`}
               >
-                Focus
+                {t('focus')}
               </button>
             </div>
 
@@ -190,7 +202,7 @@ export function TreePage() {
               <PersonPicker
                 compact
                 allowClear={false}
-                prefixLabel={viewMode === 'descendants' ? 'Root:' : 'Focus:'}
+                prefixLabel={viewMode === 'descendants' ? t('rootPrefix') : t('focusPrefix')}
                 persons={persons}
                 graph={graph}
                 value={viewMode === 'descendants' ? activeRootId : activeFocusId}
@@ -202,7 +214,7 @@ export function TreePage() {
                     switchToFocus(nextId)
                   }
                 }}
-                placeholder="Select member..."
+                placeholder={t('selectMember')}
               />
             </div>
 
@@ -218,11 +230,13 @@ export function TreePage() {
               <button
                 type="button"
                 onClick={expandAllBranches}
-                title="Expand all collapsed branches"
+                title={t('expandAll')}
                 className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-primary hover:bg-surface-muted"
               >
                 <Expand className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Expand All</span>
+                <span className={`hidden md:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
+                  {t('expandAll')}
+                </span>
               </button>
             ) : null}
 
@@ -230,11 +244,13 @@ export function TreePage() {
               <button
                 type="button"
                 onClick={resetToDefaultRoot}
-                title="Reset to default root ancestor"
+                title={t('reset')}
                 className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text-muted hover:bg-surface-muted hover:text-text"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Reset</span>
+                <span className={`hidden md:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
+                  {t('reset')}
+                </span>
               </button>
             ) : null}
           </div>
@@ -242,15 +258,15 @@ export function TreePage() {
       ) : null}
 
       {isLoading ? (
-        <div className="flex flex-1 min-h-[480px] items-center justify-center bg-surface-muted text-sm text-text-muted">
-          Loading family tree...
+        <div className={`flex flex-1 min-h-[480px] items-center justify-center bg-surface-muted text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+          {t('loadingTree')}
         </div>
       ) : persons.length === 0 ? (
         <div className="p-6">
           <EmptyState
             icon={GitFork}
-            title="No family members yet"
-            description="Add the first person to begin building the Khan family tree."
+            title={t('noFamilyMembersYet')}
+            description={t('addFirstPersonHint')}
           />
         </div>
       ) : (
@@ -297,6 +313,7 @@ export function TreePage() {
                 onSetFocusCenter={(pid) => switchToFocus(pid)}
                 onBackToDescendants={switchToDescendants}
                 onCompareRelation={(pid) => openRelationFinder(pid)}
+                onOpenRelatives={(pid) => openRelativesDirectory(pid)}
                 onOpenRelModal={(type) => setRelModal({ type, personId: selectedPerson.id })}
                 onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
               />

@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   GitFork,
+  Globe,
   LogIn,
   LogOut,
   Menu,
@@ -15,12 +16,16 @@ import {
   Shield,
   UserPlus,
   Users,
+  UsersRound,
   X,
 } from 'lucide-react'
 import { useSession } from '../../features/auth/useSession'
+import { useLanguage } from '../../features/i18n/useLanguage'
+import { LANGUAGES } from '../../features/i18n/translations'
 import { useFamilyData } from '../../features/people/useFamilyData'
 import { RelationFinderModal } from '../../features/tree/RelationFinderModal'
 import { RelationGuideModal } from '../../features/tree/RelationGuideSection'
+import { RelativesDirectoryModal } from '../../features/tree/RelativesDirectoryModal'
 import { useTreeView } from '../../features/tree/treeSidebarContext'
 import { formatLifespan, getFullName, getInitials } from '../../lib/format'
 import { Avatar } from '../ui/Avatar'
@@ -52,6 +57,7 @@ function TopNavTab({ to, icon: Icon, label, end = false, onClick }) {
 
 export function AppShell() {
   const { user, profile, role, canEdit, isAdmin, signOut } = useSession()
+  const { language, setLanguage, isUrdu, t } = useLanguage()
   const { persons, graph } = useFamilyData()
   const {
     unions,
@@ -66,6 +72,9 @@ export function AppShell() {
     relationFinderState,
     openRelationFinder,
     closeRelationFinder,
+    relativesDirectoryState,
+    openRelativesDirectory,
+    closeRelativesDirectory,
     handleJumpSearch,
   } = useTreeView()
 
@@ -80,12 +89,14 @@ export function AppShell() {
   const [adminMenuOpen, setAdminMenuOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [langMenuOpen, setLangMenuOpen] = useState(false)
 
   const searchInputRef = useRef(null)
   const searchBoxRef = useRef(null)
   const adminMenuRef = useRef(null)
   const statsRef = useRef(null)
   const userMenuRef = useRef(null)
+  const langMenuRef = useRef(null)
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -100,6 +111,9 @@ export function AppShell() {
       }
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false)
+      }
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target)) {
+        setLangMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', handleOutside)
@@ -186,7 +200,7 @@ export function AppShell() {
       {/* Unified 56px Top Navigation Bar */}
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface px-3 lg:static lg:px-5">
         {/* Left: Brand + Primary Segmented Tabs */}
-        <div className="flex min-w-0 items-center gap-2.5 lg:gap-4">
+        <div className="flex shrink-0 items-center gap-2 lg:gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -196,37 +210,41 @@ export function AppShell() {
             <Menu className="h-4 w-4" />
           </button>
 
-          <Link to="/" className="flex shrink-0 items-center gap-2.5">
+          <Link to="/" className="flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-xs font-bold tracking-tight text-white shadow-xs">
               KF
             </div>
             <div className="hidden min-w-0 leading-tight sm:block">
-              <div className="truncate text-sm font-semibold text-text">Khan Family</div>
-              <div className="eyebrow text-[9.5px]">FAMILY ARCHIVE</div>
+              <div className={`truncate text-sm font-semibold text-text ${isUrdu ? 'font-urdu text-[15px] leading-[1.35]' : ''}`}>
+                {t('brandName')}
+              </div>
+              <div className={`eyebrow hidden text-[9.5px] 2xl:block ${isUrdu ? 'font-urdu text-[11px] normal-case' : ''}`}>
+                {t('brandSubtitle')}
+              </div>
             </div>
           </Link>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-xl border border-border/80 bg-surface-muted/75 p-0.5 lg:flex"
+            className="hidden items-center gap-0.5 rounded-xl border border-border/80 bg-surface-muted/75 p-0.5 lg:flex"
           >
-            <TopNavTab to="/" icon={GitFork} label="Family Tree" end />
-            <TopNavTab to="/people" icon={Users} label="People" />
+            <TopNavTab to="/" icon={GitFork} label={t('familyTree')} end />
+            <TopNavTab to="/people" icon={Users} label={t('people')} />
           </nav>
 
           {canEdit ? (
             <Link
               to="/people/new"
-              className="hidden h-8 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-medium text-white transition-colors hover:bg-primary-hover xl:inline-flex"
+              className="hidden h-8 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-2.5 text-xs font-medium text-white transition-colors hover:bg-primary-hover xl:inline-flex"
             >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>Add Person</span>
+              <UserPlus className="h-3.5 w-3.5 shrink-0" />
+              <span className={isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}>{t('addPerson')}</span>
             </Link>
           ) : null}
         </div>
 
-        {/* Center: Unified Global Search */}
-        <div ref={searchBoxRef} className="relative flex-1 max-w-md">
+        {/* Center: Spacious Unified Global Search */}
+        <div ref={searchBoxRef} className="relative mx-1 min-w-[180px] flex-1 max-w-lg">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
           <input
             ref={searchInputRef}
@@ -255,11 +273,12 @@ export function AppShell() {
             }}
             placeholder={
               isTreePage
-                ? 'Search member to locate on tree...'
-                : 'Search member by name, nickname, or city...'
+                ? t('searchTreePlaceholder')
+                : t('searchDirectoryPlaceholder')
             }
+            dir={isUrdu ? 'rtl' : 'ltr'}
             aria-label="Search family members"
-            className="h-9 w-full rounded-xl border border-border bg-surface-muted/60 py-1.5 pr-12 pl-9 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none"
+            className={`h-9 w-full rounded-xl border border-border bg-surface-muted/60 py-1.5 pr-12 pl-9 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none ${isUrdu ? 'font-urdu' : ''}`}
           />
           <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-muted sm:inline-block">
             /
@@ -268,8 +287,8 @@ export function AppShell() {
           {searchOpen && searchQuery.trim() ? (
             <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
               {searchResults.length === 0 ? (
-                <div className="px-4 py-3 text-sm text-text-muted">
-                  No matching family member found.
+                <div className={`px-4 py-3 text-sm text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+                  {t('noMatchFound')}
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
@@ -321,21 +340,25 @@ export function AppShell() {
                               <button
                                 type="button"
                                 onClick={(e) => handleOpenProfile(e, person.id)}
-                                title="Open full profile"
+                                title={t('profileBtn')}
                                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text-muted hover:text-primary"
                               >
                                 <ExternalLink className="h-3 w-3" />
-                                <span className="hidden sm:inline">Profile</span>
+                                <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}>
+                                  {t('profileBtn')}
+                                </span>
                               </button>
                             ) : (
                               <button
                                 type="button"
                                 onClick={(e) => handleLocateInTree(e, person.id)}
-                                title="Locate in tree"
+                                title={t('treeBtn')}
                                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text-muted hover:text-primary"
                               >
                                 <Crosshair className="h-3 w-3" />
-                                <span className="hidden sm:inline">Tree</span>
+                                <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}>
+                                  {t('treeBtn')}
+                                </span>
                               </button>
                             )}
                           </div>
@@ -349,80 +372,142 @@ export function AppShell() {
           ) : null}
         </div>
 
-        {/* Right: Guide, Compare Relation, Archive Overview Popover, Admin Menu, Auth */}
+        {/* Right: Grouped Relations Actions, Language Menu, Archive Stats, Admin, User Avatar */}
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-          <button
-            type="button"
-            onClick={openGuide}
-            title="Lines and relations visual guide"
-            className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted md:inline-flex"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-primary" />
-            <span className="hidden xl:inline">Guide</span>
-          </button>
+          <div className="hidden h-8 items-center gap-0.5 rounded-xl border border-border bg-surface-muted/65 p-0.5 md:inline-flex">
+            <button
+              type="button"
+              onClick={() => openRelativesDirectory()}
+              title="View relatives and relations in English, Hindi, and Urdu"
+              className="inline-flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface hover:shadow-xs"
+            >
+              <UsersRound className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className={`hidden xl:inline ${isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}`}>
+                {t('relatives')}
+              </span>
+            </button>
+            <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => openRelationFinder()}
+              title="Compare relationship between two members"
+              className="inline-flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface hover:shadow-xs"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className={`hidden xl:inline ${isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}`}>
+                {t('compare')}
+              </span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => openRelationFinder()}
-            title="Compare relationship between two members"
-            className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted md:inline-flex"
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5 text-primary" />
-            <span className="hidden xl:inline">Compare</span>
-          </button>
+          {/* Compact Language Dropdown Menu */}
+          <div ref={langMenuRef} className="relative hidden sm:block">
+            <button
+              type="button"
+              aria-label="Language selector"
+              onClick={() => setLangMenuOpen((prev) => !prev)}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+            >
+              <Globe className="h-3.5 w-3.5 text-primary" />
+              <span className={language === 'ur' ? 'font-urdu text-[13px] leading-[1.35]' : ''}>
+                {LANGUAGES.find((l) => l.code === language)?.short || 'EN'}
+              </span>
+              <ChevronDown className="h-3 w-3 text-text-muted" />
+            </button>
 
-          {/* Archive Overview Pill + Popover */}
+            {langMenuOpen ? (
+              <div
+                role="menu"
+                aria-label="Choose language"
+                className="absolute top-full right-0 z-40 mt-2 w-36 rounded-2xl border border-border bg-surface p-1.5 shadow-lg"
+              >
+                {LANGUAGES.map((lang) => {
+                  const active = language === lang.code
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(lang.code)
+                        setLangMenuOpen(false)
+                      }}
+                      lang={lang.code}
+                      className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
+                        lang.code === 'ur' ? 'font-urdu text-sm leading-[1.4]' : ''
+                      } ${
+                        active
+                          ? 'bg-primary/10 font-semibold text-primary'
+                          : 'text-text hover:bg-surface-muted'
+                      }`}
+                    >
+                      <span>{lang.label}</span>
+                      {active ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Compact Archive Overview Pill + Popover */}
           <div ref={statsRef} className="relative hidden md:block">
             <button
               type="button"
               onClick={() => setStatsOpen((prev) => !prev)}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface-muted/60 px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-surface-muted/60 px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
             >
               <span className="font-mono font-semibold text-primary">{persons.length}</span>
-              <span className="text-text-muted">Members</span>
-              <span className="text-border">·</span>
-              <span className="font-mono font-semibold text-primary">{generationsCount}</span>
-              <span className="text-text-muted">Gens</span>
-              <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+              <span className={`text-text-muted ${isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}`}>
+                {t('members')}
+              </span>
+              <ChevronDown className="h-3 w-3 text-text-muted" />
             </button>
 
             {statsOpen ? (
               <div className="absolute top-full right-0 z-40 mt-2 w-80 rounded-2xl border border-border bg-surface p-4 shadow-lg">
                 <div className="flex items-center justify-between">
-                  <p className="eyebrow">ARCHIVE OVERVIEW</p>
+                  <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                    {t('archiveOverview')}
+                  </p>
                   <Badge tone="neutral">{roleLabel}</Badge>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
                   <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-accent">{livingCount}</div>
-                    <div className="mt-0.5 text-text-muted">Living members</div>
+                    <div className={`mt-0.5 text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+                      {t('livingMembers')}
+                    </div>
                   </div>
                   <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-text-muted">
                       {deceasedCount}
                     </div>
-                    <div className="mt-0.5 text-text-muted">Deceased</div>
+                    <div className={`mt-0.5 text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+                      {t('deceasedMembers')}
+                    </div>
                   </div>
                   <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-text">
                       {marriedCouplesCount}
                     </div>
-                    <div className="mt-0.5 text-text-muted">
-                      Active couples ({unions.length})
+                    <div className={`mt-0.5 text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+                      {t('activeCouples')} ({unions.length})
                     </div>
                   </div>
                   <div className="rounded-xl border border-border bg-surface-muted/45 p-3">
                     <div className="font-mono text-base font-semibold text-text">{citiesCount}</div>
-                    <div className="mt-0.5 text-text-muted">Cities represented</div>
+                    <div className={`mt-0.5 text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
+                      {t('citiesRepresented')}
+                    </div>
                   </div>
                 </div>
                 <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-border pt-3">
                   <Link
                     to="/people"
                     onClick={() => setStatsOpen(false)}
-                    className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+                    className={`inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}
                   >
-                    Directory
+                    {t('people')}
                   </Link>
                   <button
                     type="button"
@@ -430,9 +515,9 @@ export function AppShell() {
                       setStatsOpen(false)
                       openRelationFinder()
                     }}
-                    className="inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-primary px-3 text-xs font-medium text-white transition-colors hover:bg-primary-hover"
+                    className={`inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-primary px-3 text-xs font-medium text-white transition-colors hover:bg-primary-hover ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}
                   >
-                    Relation Finder
+                    {t('relationshipFinder')}
                   </button>
                 </div>
               </div>
@@ -449,7 +534,7 @@ export function AppShell() {
                 className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
               >
                 <Shield className="h-3.5 w-3.5 text-primary" />
-                <span>Admin</span>
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('admin')}</span>
                 <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
               </button>
 
@@ -461,7 +546,9 @@ export function AppShell() {
                     className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text hover:bg-surface-muted"
                   >
                     <Shield className="h-3.5 w-3.5 text-primary" />
-                    <span>Members &amp; Roles</span>
+                    <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                      {t('membersRoles')}
+                    </span>
                   </Link>
                   <Link
                     to="/admin/export"
@@ -469,7 +556,9 @@ export function AppShell() {
                     className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text hover:bg-surface-muted"
                   >
                     <Download className="h-3.5 w-3.5 text-primary" />
-                    <span>Export Data</span>
+                    <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                      {t('exportData')}
+                    </span>
                   </Link>
                 </div>
               ) : null}
@@ -483,15 +572,14 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => setUserMenuOpen((prev) => !prev)}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+                  title={profile?.display_name || user.email}
+                  aria-label="Account menu"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-1.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
                 >
                   <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary font-mono text-[11px] font-semibold text-white">
                     {initials}
                   </span>
-                  <span className="hidden max-w-[96px] truncate xl:inline">
-                    {profile?.display_name || user.email}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+                  <ChevronDown className="h-3 w-3 text-text-muted" />
                 </button>
 
                 {userMenuOpen ? (
@@ -511,18 +599,18 @@ export function AppShell() {
                       <Link
                         to={`/people/${profile.person_id}`}
                         onClick={() => setUserMenuOpen(false)}
-                        className="mt-1 flex w-full items-center rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-muted"
+                        className={`mt-1 flex w-full items-center rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-muted ${isUrdu ? 'font-urdu' : ''}`}
                       >
-                        My Profile
+                        {t('myProfile')}
                       </Link>
                     ) : null}
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-danger hover:bg-surface-muted"
+                      className={`mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-danger hover:bg-surface-muted ${isUrdu ? 'font-urdu' : ''}`}
                     >
                       <LogOut className="h-4 w-4" />
-                      <span>Sign out</span>
+                      <span>{t('signOut')}</span>
                     </button>
                   </div>
                 ) : null}
@@ -533,7 +621,7 @@ export function AppShell() {
                 className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
               >
                 <LogIn className="h-3.5 w-3.5 text-primary" />
-                <span>Sign in</span>
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('signIn')}</span>
               </Link>
             )}
           </div>
@@ -555,8 +643,12 @@ export function AppShell() {
                   KF
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-text">Khan Family</div>
-                  <div className="eyebrow text-[9.5px]">FAMILY ARCHIVE</div>
+                  <div className={`text-sm font-semibold text-text ${isUrdu ? 'font-urdu text-base leading-none' : ''}`}>
+                    {t('brandName')}
+                  </div>
+                  <div className={`eyebrow text-[9.5px] ${isUrdu ? 'font-urdu text-[11px] normal-case' : ''}`}>
+                    {t('brandSubtitle')}
+                  </div>
                 </div>
               </div>
               <button
@@ -573,16 +665,29 @@ export function AppShell() {
               <TopNavTab
                 to="/"
                 icon={GitFork}
-                label="Family Tree"
+                label={t('familyTree')}
                 end
                 onClick={() => setMobileMenuOpen(false)}
               />
               <TopNavTab
                 to="/people"
                 icon={Users}
-                label="People Directory"
+                label={t('peopleDirectory')}
                 onClick={() => setMobileMenuOpen(false)}
               />
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  openRelativesDirectory()
+                }}
+                className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
+              >
+                <UsersRound className="h-3.5 w-3.5 text-primary" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {t('relativesTitle')}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -592,7 +697,9 @@ export function AppShell() {
                 className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
               >
                 <BookOpen className="h-3.5 w-3.5 text-primary" />
-                <span>Lines &amp; Relations Guide</span>
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {t('guideFullTitle')}
+                </span>
               </button>
               <button
                 type="button"
@@ -603,8 +710,32 @@ export function AppShell() {
                 className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5 text-primary" />
-                <span>Compare Relationship</span>
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {t('compareFullTitle')}
+                </span>
               </button>
+              <div className="pt-1">
+                <p className="eyebrow px-2 pb-1 text-[10px]">LANGUAGE</p>
+                <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-muted/70 p-0.5">
+                  {LANGUAGES.map((lang) => (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => setLanguage(lang.code)}
+                      lang={lang.code}
+                      className={`h-7 cursor-pointer rounded-lg text-xs font-medium ${
+                        lang.code === 'ur' ? 'font-urdu text-sm leading-none' : ''
+                      } ${
+                        language === lang.code
+                          ? 'bg-surface font-semibold text-primary shadow-xs'
+                          : 'text-text-muted'
+                      }`}
+                    >
+                      {lang.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {canEdit ? (
                 <Link
                   to="/people/new"
@@ -677,6 +808,20 @@ export function AppShell() {
         graph={graph}
         initialPersonAId={relationFinderState.personAId}
         initialPersonBId={relationFinderState.personBId}
+        onFocusPerson={(pid) => {
+          if (isTreePage) {
+            handleJumpSearch(pid)
+          } else {
+            navigate(`/?focus=${pid}`)
+          }
+        }}
+      />
+      <RelativesDirectoryModal
+        open={relativesDirectoryState.open}
+        onClose={closeRelativesDirectory}
+        persons={persons}
+        graph={graph}
+        initialPersonId={relativesDirectoryState.personId}
         onFocusPerson={(pid) => {
           if (isTreePage) {
             handleJumpSearch(pid)

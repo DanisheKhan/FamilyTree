@@ -1,6 +1,8 @@
 import { Camera, Crosshair, ExternalLink, Link2, Plus } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { formatLifespan, getFullName } from '../../lib/format'
+import { translateLineageKind } from '../i18n/translations'
+import { useLanguage } from '../i18n/useLanguage'
 
 export function PersonCard({
   card,
@@ -19,9 +21,17 @@ export function PersonCard({
   onQuickAdd,
 }) {
   const { person, isLinkedDuplicate, canonicalLabel, roleTag, isCenter, lineageKind } = card
+  const { language, isUrdu, t } = useLanguage()
   const isFemale = person.gender === 'female'
   const isDeceased = !person.is_living
   const genNumber = card.generation || generation
+
+  const branchOwnerName = canonicalLabel ? canonicalLabel.replace(/^Under\s+/i, '') : ''
+  const localizedCanonical = branchOwnerName
+    ? language === 'en'
+      ? canonicalLabel
+      : t('underBranch', { name: branchOwnerName })
+    : ''
 
   const borderClasses = isLinkedDuplicate
     ? 'border-[1.5px] border-dashed border-primary/55 bg-surface-duplicate hover:border-primary'
@@ -174,8 +184,8 @@ export function PersonCard({
                 aria-label="Linked duplicate card"
               />
             ) : isCenter ? (
-              <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white">
-                Focus
+              <span className={`shrink-0 rounded-full bg-primary px-2 text-[9px] font-semibold uppercase tracking-wider text-white ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.45] normal-case' : 'py-0.5'}`}>
+                {t('focus')}
               </span>
             ) : genNumber && zoomTier !== 'compact' ? (
               <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-text-muted">
@@ -196,13 +206,13 @@ export function PersonCard({
             ) : null}
           </div>
 
-          {isLinkedDuplicate && canonicalLabel ? (
-            <div className="mt-0.5 truncate text-[10.5px] font-medium text-accent">
-              {canonicalLabel} ↗
+          {isLinkedDuplicate && localizedCanonical ? (
+            <div className={`mt-0.5 truncate text-[10.5px] font-medium text-accent ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+              {localizedCanonical} ↗
             </div>
           ) : lineageKind && lineageKind !== 'biological' && zoomTier !== 'compact' ? (
-            <div className="mt-0.5 inline-flex items-center rounded bg-warning/12 px-1.5 py-0 text-[10px] font-medium capitalize text-warning">
-              {lineageKind}
+            <div className={`mt-0.5 inline-flex items-center rounded bg-warning/12 px-1.5 text-[10px] font-medium capitalize text-warning ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10.5px] leading-[1.45]' : 'py-0'}`}>
+              {translateLineageKind(language, lineageKind)}
             </div>
           ) : zoomTier === 'detailed' && detailedSubline ? (
             <div className="mt-0.5 truncate text-[10.5px] text-text-muted/90">

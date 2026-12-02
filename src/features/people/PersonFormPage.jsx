@@ -14,6 +14,8 @@ import { useToast } from '../../components/ui/useToast'
 import { getFullName, getYearFromDate } from '../../lib/format'
 import { removePersonPhoto, uploadPersonPhoto } from '../../lib/storage'
 import { useSession } from '../auth/useSession'
+import { translateLineageKind } from '../i18n/translations'
+import { useLanguage } from '../i18n/useLanguage'
 import { useLinkMutations } from '../links/useLinkMutations'
 import { useUnionMutations } from '../unions/useUnionMutations'
 import { useFamilyData } from './useFamilyData'
@@ -80,6 +82,7 @@ export function PersonFormPage() {
   const isEditing = Boolean(id)
   const navigate = useNavigate()
   const { isAdmin } = useSession()
+  const { isUrdu, language, t } = useLanguage()
   const { persons, graph, isLoading } = useFamilyData()
   const { createPerson, updatePerson, deletePerson } = usePersonMutations()
   const { addParentChildLink } = useLinkMutations()
@@ -299,8 +302,8 @@ export function PersonFormPage() {
 
   if (isEditing && isLoading) {
     return (
-      <div className="rounded-2xl border border-border bg-surface p-8 text-sm text-text-muted">
-        Loading person details...
+      <div className={`rounded-2xl border border-border bg-surface p-8 text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+        {t('loadingPersonDetails')}
       </div>
     )
   }
@@ -308,12 +311,18 @@ export function PersonFormPage() {
   if (isEditing && !isLoading && !existingPerson) {
     return (
       <Card className="p-8">
-        <h2 className="text-lg font-semibold text-text">Person not found</h2>
-        <p className="mt-1 text-sm text-text-muted">
-          This record does not exist or has been removed.
+        <h2 className={`text-lg font-semibold text-text ${isUrdu ? 'font-urdu text-xl' : ''}`}>
+          {t('personNotFound')}
+        </h2>
+        <p className={`mt-1 text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+          {t('personNotFoundDesc')}
         </p>
         <Link to="/people" className="mt-4 inline-block">
-          <Button variant="secondary">Back to People</Button>
+          <Button variant="secondary">
+            <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+              {t('backToPeople')}
+            </span>
+          </Button>
         </Link>
       </Card>
     )
@@ -322,25 +331,35 @@ export function PersonFormPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={isEditing ? 'KHAN FAMILY - EDIT MEMBER' : 'KHAN FAMILY - NEW MEMBER'}
-        title={isEditing ? getFullName(existingPerson) : 'Add Person'}
+        eyebrow={
+          <span className={isUrdu ? 'font-urdu text-xs normal-case' : ''}>
+            {isEditing ? t('formEditEyebrow') : t('formNewEyebrow')}
+          </span>
+        }
+        title={
+          <span className={isUrdu && !isEditing ? 'font-urdu text-3xl' : ''}>
+            {isEditing ? getFullName(existingPerson) : t('addPerson')}
+          </span>
+        }
         subtitle={
-          isEditing
-            ? 'Update biographical details for this family member.'
-            : 'Create a new person record. Link spouses or parents directly from their profile afterward.'
+          <span className={isUrdu ? 'font-urdu text-base' : ''}>
+            {isEditing ? t('formEditSubtitle') : t('formAddSubtitle')}
+          </span>
         }
         actions={
           <Link to={isEditing ? `/people/${id}` : '/people'}>
             <Button variant="secondary">
               <ArrowLeft className="h-4 w-4" />
-              <span>{isEditing ? 'Back to Profile' : 'Back to People'}</span>
+              <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+                {isEditing ? t('backToProfile') : t('backToPeople')}
+              </span>
             </Button>
           </Link>
         }
       />
 
       <Card className="p-6 lg:p-8">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate dir={isUrdu ? 'rtl' : 'ltr'}>
           {/* Portrait Upload Section */}
           <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface-muted/35 p-4">
             {photoPreview ? (
@@ -364,9 +383,11 @@ export function PersonFormPage() {
             )}
 
             <div className="min-w-0 flex-1">
-              <p className="eyebrow">PORTRAIT PHOTO</p>
-              <p className="mt-0.5 text-xs text-text-muted">
-                Upload an ancestor or family portrait (JPG, PNG, WebP, or GIF — compressed under 300 KB before upload).
+              <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                {t('portraitPhotoEyebrow')}
+              </p>
+              <p className={`mt-0.5 text-xs text-text-muted ${isUrdu ? 'font-urdu text-sm' : ''}`}>
+                {t('portraitFormHint')}
               </p>
               <input
                 ref={photoInputRef}
@@ -390,7 +411,11 @@ export function PersonFormPage() {
                   onClick={() => photoInputRef.current?.click()}
                 >
                   <ImagePlus className="h-3.5 w-3.5" />
-                  <span>{photoFile || (existingPerson?.photo_path && !removeExistingPhoto) ? 'Change Photo' : 'Upload Photo'}</span>
+                  <span className={isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}>
+                    {photoFile || (existingPerson?.photo_path && !removeExistingPhoto)
+                      ? t('changePhoto')
+                      : t('uploadPhoto')}
+                  </span>
                 </Button>
                 {(photoFile || (existingPerson?.photo_path && !removeExistingPhoto)) ? (
                   <Button
@@ -406,7 +431,9 @@ export function PersonFormPage() {
                     className="text-danger hover:bg-danger/10 hover:text-danger"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Remove</span>
+                    <span className={isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}>
+                      {t('remove')}
+                    </span>
                   </Button>
                 ) : null}
               </div>
@@ -414,27 +441,27 @@ export function PersonFormPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <Field label="First name" htmlFor="first_name" required error={errors.first_name?.message}>
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('firstName')}</span>} htmlFor="first_name" required error={errors.first_name?.message}>
               <Input id="first_name" placeholder="e.g. Farhan" {...register('first_name')} />
             </Field>
 
-            <Field label="Last name" htmlFor="last_name" required error={errors.last_name?.message}>
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('lastName')}</span>} htmlFor="last_name" required error={errors.last_name?.message}>
               <Input id="last_name" placeholder="Khan" {...register('last_name')} />
             </Field>
 
-            <Field label="Nickname" htmlFor="nickname" error={errors.nickname?.message}>
-              <Input id="nickname" placeholder="Optional" {...register('nickname')} />
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('nickname')}</span>} htmlFor="nickname" error={errors.nickname?.message}>
+              <Input id="nickname" placeholder={t('optional')} {...register('nickname')} />
             </Field>
 
-            <Field label="Gender" htmlFor="gender" required error={errors.gender?.message}>
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('gender')}</span>} htmlFor="gender" required error={errors.gender?.message}>
               <Select id="gender" {...register('gender')}>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
+                <option value="male">{t('male')}</option>
+                <option value="female">{t('female')}</option>
               </Select>
             </Field>
 
             <Field
-              label="Birth date precision"
+              label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('birthPrecision')}</span>}
               htmlFor="birth_precision"
               error={errors.birth_precision?.message}
             >
@@ -444,24 +471,26 @@ export function PersonFormPage() {
                   onChange: () => setValue('birth_input', ''),
                 })}
               >
-                <option value="day">Exact date (Day)</option>
-                <option value="month">Month &amp; year</option>
-                <option value="year">Year only</option>
+                <option value="day">{t('precisionDay')}</option>
+                <option value="month">{t('precisionMonth')}</option>
+                <option value="year">{t('precisionYear')}</option>
               </Select>
             </Field>
 
             <Field
               label={
-                birthPrecision === 'year'
-                  ? 'Birth year'
-                  : birthPrecision === 'month'
-                    ? 'Birth month'
-                    : 'Birth date'
+                <span className={isUrdu ? 'font-urdu text-sm' : ''}>
+                  {birthPrecision === 'year'
+                    ? t('birthYear')
+                    : birthPrecision === 'month'
+                      ? t('birthMonth')
+                      : t('birthDate')}
+                </span>
               }
               htmlFor="birth_input"
               hint={
                 birthPrecision === 'year'
-                  ? 'Stored as YYYY-01-01 with year precision'
+                  ? t('yearPrecisionHint')
                   : undefined
               }
               error={errors.birth_input?.message}
@@ -484,7 +513,7 @@ export function PersonFormPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 border-t border-border pt-6 md:grid-cols-2 lg:grid-cols-3">
-            <Field label="Living status" htmlFor="is_living_toggle">
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('livingStatus')}</span>} htmlFor="is_living_toggle">
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface-muted/50 px-3.5 py-2.5 text-sm">
                 <input
                   id="is_living_toggle"
@@ -496,34 +525,36 @@ export function PersonFormPage() {
                     },
                   })}
                 />
-                <span className="font-medium text-text">Currently living</span>
+                <span className={`font-medium text-text ${isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}`}>
+                  {t('currentlyLiving')}
+                </span>
               </label>
             </Field>
 
             {!isLiving ? (
-              <Field label="Death date" htmlFor="death_date" error={errors.death_date?.message}>
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('deathDate')}</span>} htmlFor="death_date" error={errors.death_date?.message}>
                 <Input id="death_date" type="date" {...register('death_date')} />
               </Field>
             ) : null}
 
-            <Field label="Birth place" htmlFor="birth_place" error={errors.birth_place?.message}>
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('birthPlace')}</span>} htmlFor="birth_place" error={errors.birth_place?.message}>
               <Input id="birth_place" placeholder="e.g. Peshawar" {...register('birth_place')} />
             </Field>
 
-            <Field label="Current city" htmlFor="current_city" error={errors.current_city?.message}>
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('currentCity')}</span>} htmlFor="current_city" error={errors.current_city?.message}>
               <Input id="current_city" placeholder="e.g. Islamabad" {...register('current_city')} />
             </Field>
 
-            <Field label="Occupation" htmlFor="occupation" error={errors.occupation?.message}>
+            <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('occupation')}</span>} htmlFor="occupation" error={errors.occupation?.message}>
               <Input id="occupation" placeholder="e.g. Civil Engineer" {...register('occupation')} />
             </Field>
           </div>
 
-          <Field label="Notes" htmlFor="notes" error={errors.notes?.message}>
+          <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('notes')}</span>} htmlFor="notes" error={errors.notes?.message}>
             <Textarea
               id="notes"
               rows={3}
-              placeholder="Optional biographical notes..."
+              placeholder={t('notesPlaceholder')}
               {...register('notes')}
             />
           </Field>
@@ -536,9 +567,11 @@ export function PersonFormPage() {
                 className="flex w-full cursor-pointer items-center justify-between text-left"
               >
                 <div>
-                  <p className="eyebrow">OPTIONAL FAMILY LINKS</p>
-                  <p className="mt-0.5 text-sm font-medium text-text">
-                    Connect parents or spouse right away
+                  <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                    {t('optionalLinksEyebrow')}
+                  </p>
+                  <p className={`mt-0.5 text-sm font-medium text-text ${isUrdu ? 'font-urdu text-base' : ''}`}>
+                    {t('connectParentsSpousePrompt')}
                   </p>
                 </div>
                 <ChevronDown
@@ -548,54 +581,54 @@ export function PersonFormPage() {
 
               {connectOpen ? (
                 <div className="mt-4 grid grid-cols-1 gap-4 border-t border-border pt-4 md:grid-cols-2">
-                  <Field label="Parent 1">
+                  <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('parent1')}</span>}>
                     <PersonPicker
                       persons={persons}
                       graph={graph}
                       value={parent1Id}
                       onChange={setParent1Id}
                       excludeIds={[parent2Id, spouseId].filter(Boolean)}
-                      placeholder="Select first parent (optional)..."
+                      placeholder={t('selectParent1Placeholder')}
                     />
                   </Field>
 
-                  <Field label="Parent 2">
+                  <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('parent2')}</span>}>
                     <PersonPicker
                       persons={persons}
                       graph={graph}
                       value={parent2Id}
                       onChange={setParent2Id}
                       excludeIds={[parent1Id, spouseId].filter(Boolean)}
-                      placeholder="Select second parent (optional)..."
+                      placeholder={t('selectParent2Placeholder')}
                     />
                   </Field>
 
-                  <Field label="Parent relationship kind">
+                  <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('parentRelKind')}</span>}>
                     <Select value={parentKind} onChange={(e) => setParentKind(e.target.value)}>
-                      <option value="biological">Biological</option>
-                      <option value="adopted">Adopted</option>
-                      <option value="step">Step</option>
-                      <option value="foster">Foster</option>
+                      <option value="biological">{translateLineageKind(language, 'biological')}</option>
+                      <option value="adopted">{translateLineageKind(language, 'adopted')}</option>
+                      <option value="step">{translateLineageKind(language, 'step')}</option>
+                      <option value="foster">{translateLineageKind(language, 'foster')}</option>
                     </Select>
                   </Field>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label="Spouse (optional)">
+                    <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('spouseOptional')}</span>}>
                       <PersonPicker
                         persons={persons}
                         graph={graph}
                         value={spouseId}
                         onChange={setSpouseId}
                         excludeIds={[parent1Id, parent2Id].filter(Boolean)}
-                        placeholder="Select spouse..."
+                        placeholder={t('selectSpousePlaceholder')}
                       />
                     </Field>
-                    <Field label="Marriage status">
+                    <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('marriageStatus')}</span>}>
                       <Select value={unionStatus} onChange={(e) => setUnionStatus(e.target.value)}>
-                        <option value="married">Married</option>
-                        <option value="widowed">Widowed</option>
-                        <option value="divorced">Divorced</option>
-                        <option value="separated">Separated</option>
+                        <option value="married">{t('guideMarriedTitle')}</option>
+                        <option value="widowed">{t('guideWidowedTitle')}</option>
+                        <option value="divorced">{t('guideDivorcedTitle')}</option>
+                        <option value="separated">{t('guideDivorcedTitle')}</option>
                       </Select>
                     </Field>
                   </div>
@@ -620,7 +653,9 @@ export function PersonFormPage() {
                   onClick={() => setDeleteDialogOpen(true)}
                 >
                   <Trash2 className="h-4 w-4" />
-                  <span>Delete Person</span>
+                  <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+                    {t('deletePerson')}
+                  </span>
                 </Button>
               ) : null}
             </div>
@@ -628,13 +663,15 @@ export function PersonFormPage() {
             <div className="flex items-center gap-3">
               <Link to={isEditing ? `/people/${id}` : '/people'}>
                 <Button variant="secondary" type="button">
-                  Cancel
+                  <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+                    {t('cancel')}
+                  </span>
                 </Button>
               </Link>
               <Button type="submit" disabled={isSubmitting}>
                 <Save className="h-4 w-4" />
-                <span>
-                  {isSubmitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Person'}
+                <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+                  {isSubmitting ? t('saving') : isEditing ? t('saveChanges') : t('createPerson')}
                 </span>
               </Button>
             </div>
