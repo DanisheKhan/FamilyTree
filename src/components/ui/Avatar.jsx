@@ -48,6 +48,8 @@ export function Avatar({
         <img
           src={photoUrl}
           alt={label}
+          loading="lazy"
+          decoding="async"
           onError={() => setFailedUrl(photoUrl)}
           className="h-full w-full rounded-[11px] object-cover object-top"
         />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, Expand, GitFork, Layers, RotateCcw } from 'lucide-react'
 import { PersonPicker } from '../../components/PersonPicker'
@@ -135,6 +135,29 @@ export function TreePage() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [relModal, activeSelectedId, selectPerson])
 
+  const openQuickLinkPage = useCallback(
+    (relationType, personId) => {
+      const params = new URLSearchParams({
+        relation: relationType,
+        relativeId: personId,
+        from: 'tree',
+      })
+      if (viewMode === 'focus' && activeFocusId) {
+        params.set('focus', activeFocusId)
+      }
+      navigate(`/people/new?${params.toString()}`)
+    },
+    [viewMode, activeFocusId, navigate],
+  )
+
+  const handleFocusPerson = useCallback((pid) => switchToFocus(pid), [switchToFocus])
+  const handleOpenProfile = useCallback((pid) => navigate(`/people/${pid}`), [navigate])
+  const handleOpenPhoto = useCallback((pid) => setRelModal({ type: 'photo', personId: pid }), [])
+  const handleQuickAdd = useCallback((pid) => openQuickLinkPage('child', pid), [openQuickLinkPage])
+  const handleClearSelection = useCallback(() => {
+    if (activeSelectedId) selectPerson('')
+  }, [activeSelectedId, selectPerson])
+
   if (error) {
     return (
       <div className="p-6">
@@ -152,18 +175,6 @@ export function TreePage() {
     (activeRootId !== defaultRootId || collapsedIds.size > 0 || maxDepth !== null)
 
   const modalTargetPerson = relModal?.personId ? graph.personById.get(relModal.personId) : selectedPerson
-
-  const openQuickLinkPage = (relationType, personId) => {
-    const params = new URLSearchParams({
-      relation: relationType,
-      relativeId: personId,
-      from: 'tree',
-    })
-    if (viewMode === 'focus' && activeFocusId) {
-      params.set('focus', activeFocusId)
-    }
-    navigate(`/people/new?${params.toString()}`)
-  }
 
   return (
     <div className="relative flex flex-1 min-h-0 flex-col">
@@ -292,14 +303,12 @@ export function TreePage() {
             onSelectCard={handleSelectCard}
             onDoubleClickCard={handleDoubleClickCard}
             onHoverPerson={setHoveredPersonId}
-            onFocusPerson={(pid) => switchToFocus(pid)}
-            onOpenProfile={(pid) => navigate(`/people/${pid}`)}
-            onOpenPhoto={(pid) => setRelModal({ type: 'photo', personId: pid })}
-            onQuickAdd={(pid) => openQuickLinkPage('child', pid)}
+            onFocusPerson={handleFocusPerson}
+            onOpenProfile={handleOpenProfile}
+            onOpenPhoto={handleOpenPhoto}
+            onQuickAdd={handleQuickAdd}
             onToggleCollapseHost={toggleCollapseHost}
-            onClearSelection={() => {
-              if (activeSelectedId) selectPerson('')
-            }}
+            onClearSelection={handleClearSelection}
             onOpenGuide={openGuide}
             registerControls={registerControls}
           />

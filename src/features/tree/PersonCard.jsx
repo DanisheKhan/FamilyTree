@@ -1,10 +1,11 @@
+import { memo } from 'react'
 import { Camera, Crosshair, ExternalLink, Link2, Plus } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { formatLifespan, getFullName } from '../../lib/format'
 import { translateLineageKind } from '../i18n/translations'
 import { useLanguage } from '../i18n/useLanguage'
 
-export function PersonCard({
+export const PersonCard = memo(function PersonCard({
   card,
   selected = false,
   highlighted = false,
@@ -73,7 +74,7 @@ export function PersonCard({
       }}
       onMouseEnter={() => onHoverChange?.(person.id)}
       onMouseLeave={() => onHoverChange?.('')}
-      className={`group absolute transition-opacity duration-150 ${dimmed ? 'opacity-40' : 'opacity-100'}`}
+      className={`tree-card-item group absolute transition-opacity duration-150 ${dimmed ? 'opacity-40' : 'opacity-100'}`}
     >
       {/* Hover quick-action pill positioned cleanly ABOVE the card with an invisible hover bridge */}
       <div className="pointer-events-none absolute -top-8 right-1.5 z-30 pb-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
@@ -223,4 +224,4 @@ export function PersonCard({
       </div>
     </div>
   )
-}
+})

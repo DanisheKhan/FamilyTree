@@ -89,7 +89,10 @@ export function TreeViewProvider({ children }) {
         hoverClearTimerRef.current = null
       }
       if (personId) {
-        setHoveredPersonId(personId)
+        hoverClearTimerRef.current = window.setTimeout(() => {
+          setHoveredPersonId(personId)
+          hoverClearTimerRef.current = null
+        }, 60)
       } else {
         hoverClearTimerRef.current = window.setTimeout(() => {
           setHoveredPersonId('')

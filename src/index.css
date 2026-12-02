@@ -95,6 +95,19 @@
   background-size: 24px 24px;
 }
 
+.tree-card-item {
+  contain: layout style;
+}
+
+.tree-canvas-interacting .react-transform-component {
+  will-change: transform;
+}
+
+.tree-canvas-interacting svg .pointer-events-auto,
+.tree-canvas-interacting .tree-card-item {
+  pointer-events: none !important;
+}
+
 .font-urdu {
   font-family: var(--font-urdu);
   line-height: 1.55;
