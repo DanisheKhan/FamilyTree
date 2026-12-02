@@ -224,4 +224,14 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     fireEvent.click(photoBtns[0])
     expect(screen.getByText('Portrait for Farhan Khan')).toBeInTheDocument()
   })
+
+  it('shows relation hover popup when hovering a union marker on the tree', () => {
+    const { container } = renderAt('/', 'guest')
+    const unionHitCircle = container.querySelector('svg circle.cursor-help')
+    expect(unionHitCircle).toBeTruthy()
+    fireEvent.mouseEnter(unionHitCircle, { clientX: 400, clientY: 220 })
+    const statusBox = screen.getByRole('status')
+    expect(within(statusBox).getByText('Abdul Khan & Rahima Khan')).toBeInTheDocument()
+    expect(within(statusBox).getByText('Widowed Union')).toBeInTheDocument()
+  })
 })

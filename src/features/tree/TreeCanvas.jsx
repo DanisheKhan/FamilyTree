@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Info, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
+import { Badge } from '../../components/ui/Badge'
+import { formatPrecisionDate, getFullName } from '../../lib/format'
 import { buildRoundedStepPath, buildTopArchPath } from '../../lib/treeLayout/connectorPath'
 import { CARD_HEIGHT, ROW_HEIGHT } from '../../lib/treeLayout/householdTree'
 import { PersonCard } from './PersonCard'
@@ -18,7 +20,7 @@ function getEdgeStyle(kind, isActive) {
   if (isActive) {
     return {
       stroke: kind && kind !== 'biological' ? 'var(--tree-line-adopted)' : 'var(--tree-line-active)',
-      strokeWidth: 2.5,
+      strokeWidth: 2.6,
       strokeDasharray: kind === 'adopted' ? '5 4' : kind === 'step' || kind === 'foster' ? '2 3' : undefined,
     }
   }
@@ -41,6 +43,35 @@ function getEdgeStyle(kind, isActive) {
     strokeWidth: 1.65,
     strokeDasharray: undefined,
   }
+}
+
+function formatUnionDateRange(union) {
+  if (!union) return ''
+  const start = union.start_date ? formatPrecisionDate(union.start_date, 'day') : null
+  const end = union.end_date ? formatPrecisionDate(union.end_date, 'day') : null
+  if (start && end) return `${start} – ${end}`
+  if (start) return `m. ${start}`
+  return ''
+}
+
+function getUnionStatusLabel(status) {
+  if (status === 'widowed') return 'Widowed Union'
+  if (status === 'divorced') return 'Divorced'
+  if (status === 'separated') return 'Separated'
+  return 'Married'
+}
+
+function getUnionStatusTone(status) {
+  if (status === 'married') return 'living'
+  if (status === 'divorced' || status === 'separated') return 'warning'
+  return 'neutral'
+}
+
+function getChildKindLabel(kind) {
+  if (kind === 'adopted') return 'Adopted Child'
+  if (kind === 'step') return 'Step Child'
+  if (kind === 'foster') return 'Foster Child'
+  return 'Biological Child'
 }
 
 function UnionPill({ x, y, label }) {
@@ -130,6 +161,44 @@ function UnionMarker({ x, y, status, isActive }) {
       />
       <circle cx={x} cy={y} r={2} fill="var(--accent)" />
     </g>
+  )
+}
+
+function RelationHoverCard({ hoveredEdge, containerSize }) {
+  if (!hoveredEdge) return null
+
+  const maxW = containerSize.width || 900
+  const clampedX = Math.max(150, Math.min(maxW - 150, hoveredEdge.x))
+  const placeBelow = hoveredEdge.y < 115
+  const topPx = placeBelow ? hoveredEdge.y + 18 : hoveredEdge.y - 16
+
+  return (
+    <div
+      role="status"
+      style={{
+        left: `${clampedX}px`,
+        top: `${topPx}px`,
+        transform: placeBelow ? 'translate(-50%, 0%)' : 'translate(-50%, -100%)',
+      }}
+      className="pointer-events-none absolute z-30 w-68 rounded-2xl border border-border bg-surface p-3 text-left shadow-xl"
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge tone={hoveredEdge.statusTone} className="text-[10.5px]">
+          {hoveredEdge.statusLabel}
+        </Badge>
+        {hoveredEdge.bloodLabel ? (
+          <Badge tone="warning" className="text-[10.5px]">
+            {hoveredEdge.bloodLabel}
+          </Badge>
+        ) : null}
+      </div>
+
+      <div className="mt-1.5 text-xs font-semibold text-text">{hoveredEdge.title}</div>
+
+      {hoveredEdge.detail ? (
+        <div className="mt-1 text-[11px] leading-snug text-text-muted">{hoveredEdge.detail}</div>
+      ) : null}
+    </div>
   )
 }
 
@@ -311,6 +380,7 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
 
 export function TreeCanvas({
   mode,
+  graph,
   layout,
   selectedPersonId,
   highlightedPersonId,
@@ -344,6 +414,7 @@ export function TreeCanvas({
   const [zoomTier, setZoomTier] = useState('standard')
   const [minimapOpen, setMinimapOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
+  const [hoveredEdge, setHoveredEdge] = useState(null)
   const [transformState, setTransformState] = useState({ scale: 0.85, positionX: 0, positionY: 0 })
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
 
@@ -366,6 +437,76 @@ export function TreeCanvas({
     }
   }, [])
 
+  const showEdgeHover = useCallback((e, payload) => {
+    if (!containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    const x = e.clientX ? e.clientX - rect.left : rect.width / 2
+    const y = e.clientY ? e.clientY - rect.top : rect.height / 2
+    setHoveredEdge({ ...payload, x, y })
+  }, [])
+
+  const buildUnionHoverPayload = useCallback(
+    (edgeKey, partner1Id, partner2Id, status, bloodLabel, unionObj = null, childCount = 0) => {
+      const p1 = graph?.personById.get(partner1Id)
+      const p2 = graph?.personById.get(partner2Id)
+      const resolvedUnion =
+        unionObj ||
+        (graph?.unionsOf.get(partner1Id) || []).find(
+          (u) => u.partner1_id === partner2Id || u.partner2_id === partner2Id,
+        ) ||
+        null
+
+      const dateStr = formatUnionDateRange(resolvedUnion)
+      const parts = [
+        dateStr || null,
+        childCount > 0 ? `${childCount} ${childCount === 1 ? 'child' : 'children'}` : null,
+        resolvedUnion?.notes || null,
+      ].filter(Boolean)
+
+      return {
+        edgeKey,
+        kind: 'union',
+        title: `${getFullName(p1)} & ${getFullName(p2)}`,
+        statusLabel: getUnionStatusLabel(status),
+        statusTone: getUnionStatusTone(status),
+        bloodLabel: bloodLabel || null,
+        detail: parts.join(' · ') || 'Hover cards or click to inspect family members.',
+      }
+    },
+    [graph],
+  )
+
+  const buildLineageHoverPayload = useCallback(
+    (edgeKey, parentId, spouseId, childId, kind) => {
+      const parent = graph?.personById.get(parentId)
+      const spouse = spouseId ? graph?.personById.get(spouseId) : null
+      const child = graph?.personById.get(childId)
+      const parentsText = spouse
+        ? `${getFullName(parent)} & ${getFullName(spouse)}`
+        : getFullName(parent)
+
+      let detail = 'Direct biological parent-child lineage.'
+      if (kind === 'adopted') {
+        detail = 'Adopted into the family (excluded from genetic cousin degree).'
+      } else if (kind === 'step') {
+        detail = 'Step parent-child relationship.'
+      } else if (kind === 'foster') {
+        detail = 'Foster parent-child relationship.'
+      }
+
+      return {
+        edgeKey,
+        kind: 'lineage',
+        title: `${parentsText} → ${getFullName(child)}`,
+        statusLabel: getChildKindLabel(kind),
+        statusTone: kind && kind !== 'biological' ? 'warning' : 'neutral',
+        bloodLabel: null,
+        detail,
+      }
+    },
+    [graph],
+  )
+
   useEffect(() => {
     const el = containerRef.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
@@ -381,7 +522,6 @@ export function TreeCanvas({
     return () => obs.disconnect()
   }, [])
 
-  // Fluent rAF exponential wheel zoom (eliminates additive wheel jitter)
   useEffect(() => {
     const el = containerRef.current
     if (!el) return undefined
@@ -439,6 +579,7 @@ export function TreeCanvas({
       if (!api || !state) return
 
       if (e.cancelable) e.preventDefault()
+      setHoveredEdge(null)
 
       const deltaPx =
         e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 360 : e.deltaY
@@ -570,19 +711,21 @@ export function TreeCanvas({
   }, [mode, layout])
 
   const isEdgeHighlighted = useCallback(
-    (idA, idB) => {
+    (idA, idB, edgeKey = '') => {
+      if (hoveredEdge?.edgeKey && edgeKey && hoveredEdge.edgeKey === edgeKey) return true
       if (!lineageTrace?.active) return false
       const target = lineageTrace.targetId
       if (idA === target || idB === target) return true
       return lineageTrace.personIds.has(idA) && lineageTrace.personIds.has(idB)
     },
-    [lineageTrace],
+    [lineageTrace, hoveredEdge],
   )
 
   return (
     <div
       ref={containerRef}
       onClick={() => onClearSelection?.()}
+      onMouseLeave={() => setHoveredEdge(null)}
       className="tree-canvas-grid relative h-full min-h-[480px] w-full flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
     >
       <TransformWrapper
@@ -599,6 +742,7 @@ export function TreeCanvas({
         doubleClick={{ disabled: true }}
         keyboard={{ disabled: false, zoomStep: 0.08, panStep: 60 }}
         panning={{ velocityDisabled: false }}
+        onPanningStart={() => setHoveredEdge(null)}
         onInit={(ref) => {
           syncZoomDisplay(ref.state.scale)
           wheelAnimRef.current.targetScale = ref.state.scale
@@ -617,7 +761,7 @@ export function TreeCanvas({
             className="relative"
             style={{ width: `${layout.width}px`, height: `${layout.height}px` }}
           >
-            {/* SVG connector layer */}
+            {/* SVG connector layer with interactive relation hit-corridors */}
             <svg
               width={layout.width}
               height={layout.height}
@@ -628,17 +772,30 @@ export function TreeCanvas({
                 <>
                   {layout.nodes.flatMap((node) =>
                     node.unions.map((u) => {
+                      const edgeKey = `u-${u.union.id}`
                       const isDashed =
                         u.union.status === 'divorced' || u.union.status === 'separated'
-                      const active = isEdgeHighlighted(u.union.partner1_id, u.union.partner2_id)
+                      const active = isEdgeHighlighted(u.union.partner1_id, u.union.partner2_id, edgeKey)
                       const dimmed = lineageTrace?.active && !active
                       const strokeColor = active
                         ? 'var(--tree-line-active)'
                         : 'var(--tree-line-strong)'
 
+                      const childGroup = layout.childGroups.find((g) => g.unionId === u.union.id)
+                      const childCount = childGroup ? childGroup.targets.length : 0
+                      const payload = buildUnionHoverPayload(
+                        edgeKey,
+                        u.union.partner1_id,
+                        u.union.partner2_id,
+                        u.union.status,
+                        u.bloodLabel,
+                        u.union,
+                        childCount,
+                      )
+
                       if (u.isAdjacentToHost) {
                         return (
-                          <g key={`u-${u.union.id}`} opacity={dimmed ? 0.25 : 1}>
+                          <g key={edgeKey} opacity={dimmed ? 0.25 : 1}>
                             <line
                               x1={u.leftX}
                               y1={u.dotY}
@@ -655,14 +812,38 @@ export function TreeCanvas({
                               status={u.union.status}
                               isActive={active}
                             />
+                            {/* Invisible interactive hover target for union rail + marker */}
+                            <line
+                              x1={u.leftX}
+                              y1={u.dotY}
+                              x2={u.rightX}
+                              y2={u.dotY}
+                              stroke="transparent"
+                              strokeWidth={16}
+                              className="pointer-events-auto cursor-help"
+                              onMouseEnter={(e) => showEdgeHover(e, payload)}
+                              onMouseMove={(e) => showEdgeHover(e, payload)}
+                              onMouseLeave={() => setHoveredEdge(null)}
+                            />
+                            <circle
+                              cx={u.dotX}
+                              cy={u.dotY}
+                              r={12}
+                              fill="transparent"
+                              className="pointer-events-auto cursor-help"
+                              onMouseEnter={(e) => showEdgeHover(e, payload)}
+                              onMouseMove={(e) => showEdgeHover(e, payload)}
+                              onMouseLeave={() => setHoveredEdge(null)}
+                            />
                           </g>
                         )
                       }
 
+                      const archD = buildTopArchPath(u.hostCenterX, u.cardTopY, u.spouseCenterX, u.archY)
                       return (
-                        <g key={`u-${u.union.id}`} opacity={dimmed ? 0.25 : 1}>
+                        <g key={edgeKey} opacity={dimmed ? 0.25 : 1}>
                           <path
-                            d={buildTopArchPath(u.hostCenterX, u.cardTopY, u.spouseCenterX, u.archY)}
+                            d={archD}
                             fill="none"
                             stroke={strokeColor}
                             strokeWidth={active ? 2.6 : 2}
@@ -674,6 +855,26 @@ export function TreeCanvas({
                             y={u.archY}
                             status={u.union.status}
                             isActive={active}
+                          />
+                          <path
+                            d={archD}
+                            fill="none"
+                            stroke="transparent"
+                            strokeWidth={16}
+                            className="pointer-events-auto cursor-help"
+                            onMouseEnter={(e) => showEdgeHover(e, payload)}
+                            onMouseMove={(e) => showEdgeHover(e, payload)}
+                            onMouseLeave={() => setHoveredEdge(null)}
+                          />
+                          <circle
+                            cx={u.dotX}
+                            cy={u.archY}
+                            r={12}
+                            fill="transparent"
+                            className="pointer-events-auto cursor-help"
+                            onMouseEnter={(e) => showEdgeHover(e, payload)}
+                            onMouseMove={(e) => showEdgeHover(e, payload)}
+                            onMouseLeave={() => setHoveredEdge(null)}
                           />
                         </g>
                       )
@@ -691,23 +892,44 @@ export function TreeCanvas({
                     return (
                       <g key={group.key}>
                         {group.targets.map((t, idx) => {
+                          const edgeKey = `${group.key}-c-${idx}`
                           const active =
-                            isEdgeHighlighted(group.parentId, t.childId) ||
-                            (group.spouseId ? isEdgeHighlighted(group.spouseId, t.childId) : false)
+                            isEdgeHighlighted(group.parentId, t.childId, edgeKey) ||
+                            (group.spouseId ? isEdgeHighlighted(group.spouseId, t.childId, edgeKey) : false)
                           const dimmed = lineageTrace?.active && !active
                           const style = getEdgeStyle(t.kind, active)
+                          const d = buildRoundedStepPath(startX, startY, t.x, t.y, barY, 10)
+                          const payload = buildLineageHoverPayload(
+                            edgeKey,
+                            group.parentId,
+                            group.spouseId,
+                            t.childId,
+                            t.kind,
+                          )
+
                           return (
-                            <path
-                              key={`${group.key}-c-${idx}`}
-                              d={buildRoundedStepPath(startX, startY, t.x, t.y, barY, 10)}
-                              fill="none"
-                              stroke={style.stroke}
-                              strokeWidth={style.strokeWidth}
-                              strokeDasharray={style.strokeDasharray}
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              opacity={dimmed ? 0.22 : 1}
-                            />
+                            <g key={edgeKey}>
+                              <path
+                                d={d}
+                                fill="none"
+                                stroke={style.stroke}
+                                strokeWidth={style.strokeWidth}
+                                strokeDasharray={style.strokeDasharray}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                opacity={dimmed ? 0.22 : 1}
+                              />
+                              <path
+                                d={d}
+                                fill="none"
+                                stroke="transparent"
+                                strokeWidth={14}
+                                className="pointer-events-auto cursor-help"
+                                onMouseEnter={(e) => showEdgeHover(e, payload)}
+                                onMouseMove={(e) => showEdgeHover(e, payload)}
+                                onMouseLeave={() => setHoveredEdge(null)}
+                              />
+                            </g>
                           )
                         })}
                       </g>
@@ -719,28 +941,56 @@ export function TreeCanvas({
                   {layout.lines.map((line) => {
                     const midY = (line.y1 + line.y2) / 2
                     const active =
-                      isEdgeHighlighted(line.fromId, line.toId) ||
-                      (line.fromPartnerId ? isEdgeHighlighted(line.fromPartnerId, line.toId) : false)
+                      isEdgeHighlighted(line.fromId, line.toId, line.key) ||
+                      (line.fromPartnerId ? isEdgeHighlighted(line.fromPartnerId, line.toId, line.key) : false)
                     const dimmed = lineageTrace?.active && !active
                     const style = getEdgeStyle(line.kind, active)
+                    const d = buildRoundedStepPath(line.x1, line.y1, line.x2, line.y2, midY, 10)
+                    const payload = buildLineageHoverPayload(
+                      line.key,
+                      line.fromId,
+                      line.fromPartnerId,
+                      line.toId,
+                      line.kind,
+                    )
+
                     return (
-                      <path
-                        key={line.key}
-                        d={buildRoundedStepPath(line.x1, line.y1, line.x2, line.y2, midY, 10)}
-                        fill="none"
-                        stroke={style.stroke}
-                        strokeWidth={style.strokeWidth}
-                        strokeDasharray={style.strokeDasharray}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        opacity={dimmed ? 0.22 : 1}
-                      />
+                      <g key={line.key}>
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={style.stroke}
+                          strokeWidth={style.strokeWidth}
+                          strokeDasharray={style.strokeDasharray}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          opacity={dimmed ? 0.22 : 1}
+                        />
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke="transparent"
+                          strokeWidth={14}
+                          className="pointer-events-auto cursor-help"
+                          onMouseEnter={(e) => showEdgeHover(e, payload)}
+                          onMouseMove={(e) => showEdgeHover(e, payload)}
+                          onMouseLeave={() => setHoveredEdge(null)}
+                        />
+                      </g>
                     )
                   })}
                   {layout.unionLines.map((u) => {
                     const isDashed = u.status === 'divorced' || u.status === 'separated'
-                    const active = isEdgeHighlighted(u.partner1Id, u.partner2Id)
+                    const active = isEdgeHighlighted(u.partner1Id, u.partner2Id, u.key)
                     const dimmed = lineageTrace?.active && !active
+                    const payload = buildUnionHoverPayload(
+                      u.key,
+                      u.partner1Id,
+                      u.partner2Id,
+                      u.status,
+                      u.bloodLabel,
+                    )
+
                     return (
                       <g key={u.key} opacity={dimmed ? 0.25 : 1}>
                         <line
@@ -754,6 +1004,28 @@ export function TreeCanvas({
                           strokeLinecap="round"
                         />
                         <UnionMarker x={u.dotX} y={u.y} status={u.status} isActive={active} />
+                        <line
+                          x1={u.x1}
+                          y1={u.y}
+                          x2={u.x2}
+                          y2={u.y}
+                          stroke="transparent"
+                          strokeWidth={16}
+                          className="pointer-events-auto cursor-help"
+                          onMouseEnter={(e) => showEdgeHover(e, payload)}
+                          onMouseMove={(e) => showEdgeHover(e, payload)}
+                          onMouseLeave={() => setHoveredEdge(null)}
+                        />
+                        <circle
+                          cx={u.dotX}
+                          cy={u.y}
+                          r={12}
+                          fill="transparent"
+                          className="pointer-events-auto cursor-help"
+                          onMouseEnter={(e) => showEdgeHover(e, payload)}
+                          onMouseMove={(e) => showEdgeHover(e, payload)}
+                          onMouseLeave={() => setHoveredEdge(null)}
+                        />
                       </g>
                     )
                   })}
@@ -771,7 +1043,7 @@ export function TreeCanvas({
               <LinkKindBadge key={item.key} x={item.x} y={item.y} kind={item.kind} />
             ))}
 
-            {/* Branch collapse / expand pills in Descendants mode (spaced cleanly below union symbol) */}
+            {/* Branch collapse / expand pills */}
             {mode === 'descendants'
               ? layout.nodes
                   .filter((n) => n.directChildCount > 0 && n.collapseAnchor)
@@ -844,6 +1116,9 @@ export function TreeCanvas({
         </TransformComponent>
       </TransformWrapper>
 
+      {/* Screen-space Relation Hover Dialog (crisp at any zoom level!) */}
+      <RelationHoverCard hoveredEdge={hoveredEdge} containerSize={containerSize} />
+
       {/* Bottom-Left: Quick Lines & Relations Key + Full Guide Launcher */}
       <div
         className="absolute bottom-3 left-3 z-20 flex flex-col items-start"
@@ -874,7 +1149,7 @@ export function TreeCanvas({
             <span>Guide</span>
           </button>
           <span className="hidden text-border md:inline" aria-hidden="true">|</span>
-          <span className="hidden pr-2 md:inline">Drag · Scroll zoom · Double-click focus</span>
+          <span className="hidden pr-2 md:inline">Hover lines for relation · Scroll to zoom</span>
         </div>
       </div>
 
