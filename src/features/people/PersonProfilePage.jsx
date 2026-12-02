@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -38,12 +38,7 @@ import {
   translateUnionStatus,
 } from '../i18n/translations'
 import { useLanguage } from '../i18n/useLanguage'
-import {
-  AddChildModal,
-  AddParentModal,
-  AddSiblingModal,
-  SpouseUnionModal,
-} from '../links/RelationshipModals'
+import { SpouseUnionModal } from '../links/RelationshipModals'
 import { useLinkMutations } from '../links/useLinkMutations'
 import { useTreeView } from '../tree/treeSidebarContext'
 import { useUnionMutations } from '../unions/useUnionMutations'
@@ -81,6 +76,7 @@ function RelativeSection({ title, children }) {
 
 export function PersonProfilePage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { canEdit, isAdmin } = useSession()
   const { persons, graph, isLoading } = useFamilyData()
   const { generationByPersonId, openRelationFinder, openRelativesDirectory } = useTreeView()
@@ -359,7 +355,9 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setModalState({ type: 'parent' })}
+                onClick={() =>
+                  navigate(`/people/new?relation=parent&relativeId=${person.id}&from=profile`)
+                }
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -369,7 +367,9 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setModalState({ type: 'spouse' })}
+                onClick={() =>
+                  navigate(`/people/new?relation=spouse&relativeId=${person.id}&from=profile`)
+                }
               >
                 <Heart className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -379,7 +379,9 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setModalState({ type: 'child' })}
+                onClick={() =>
+                  navigate(`/people/new?relation=child&relativeId=${person.id}&from=profile`)
+                }
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -389,7 +391,9 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setModalState({ type: 'sibling' })}
+                onClick={() =>
+                  navigate(`/people/new?relation=sibling&relativeId=${person.id}&from=profile`)
+                }
               >
                 <Users className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -679,42 +683,15 @@ export function PersonProfilePage() {
         ) : null}
       </div>
 
-      {/* Relationship modals */}
-      <AddParentModal
-        key={`parent-${person.id}`}
-        open={modalState?.type === 'parent'}
-        onClose={() => setModalState(null)}
-        person={person}
-        persons={persons}
-        graph={graph}
-      />
-
+      {/* Relationship & Photo Modals */}
       <SpouseUnionModal
         key={`spouse-${person.id}-${modalState?.union?.id || 'new'}`}
-        open={modalState?.type === 'spouse' || modalState?.type === 'edit-union'}
+        open={modalState?.type === 'edit-union'}
         onClose={() => setModalState(null)}
         person={person}
         persons={persons}
         graph={graph}
         editingUnion={modalState?.type === 'edit-union' ? modalState.union : null}
-      />
-
-      <AddChildModal
-        key={`child-${person.id}`}
-        open={modalState?.type === 'child'}
-        onClose={() => setModalState(null)}
-        person={person}
-        persons={persons}
-        graph={graph}
-      />
-
-      <AddSiblingModal
-        key={`sibling-${person.id}`}
-        open={modalState?.type === 'sibling'}
-        onClose={() => setModalState(null)}
-        person={person}
-        persons={persons}
-        graph={graph}
       />
 
       <PersonPhotoModal

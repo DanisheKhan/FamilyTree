@@ -70,6 +70,7 @@ class MockResizeObserver {
 
 beforeEach(() => {
   globalThis.ResizeObserver = MockResizeObserver
+  window.localStorage.clear()
 })
 
 function renderAt(route, role = 'guest') {
@@ -285,5 +286,36 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     expect(screen.getByText('ख़ान परिवार')).toBeInTheDocument()
     expect(screen.getByText('वंश वृक्ष')).toBeInTheDocument()
     expect(screen.getByText('वंशावली')).toBeInTheDocument()
+  })
+
+  it('opens Add New page with refined quick-link workflow when clicking a quick link button', () => {
+    renderAt('/', 'editor')
+
+    // Select Farhan Khan to open the Inspector Drawer with QUICK LINK buttons
+    const farhanMatches = screen.getAllByText('Farhan Khan')
+    const farhanCardBtn = farhanMatches.find((el) => el.closest('button'))
+    fireEvent.click(farhanCardBtn)
+
+    const drawer = screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Child' }))
+
+    // Navigates straight to the Add New page pre-configured for adding Farhan Khan's child
+    expect(screen.getByRole('heading', { name: 'Add child of Farhan Khan' })).toBeInTheDocument()
+    expect(screen.getByText('Create new person')).toBeInTheDocument()
+    expect(screen.getByText('Link existing person')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save & Add Another' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save & Return to Tree' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Last name/)).toHaveValue('Khan')
+
+    // Switching quick relation to Spouse flips default gender and clears family last name
+    fireEvent.click(screen.getByRole('button', { name: 'Spouse' }))
+    expect(screen.getByRole('heading', { name: 'Add spouse of Farhan Khan' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Last name/)).toHaveValue('')
+    expect(screen.getByLabelText(/Gender/)).toHaveValue('female')
+
+    // Toggling to Link existing person hides create fields and reveals link actions
+    fireEvent.click(screen.getByRole('button', { name: 'Link existing person' }))
+    expect(screen.getByRole('button', { name: 'Link & Return to Tree' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save & Add Another' })).not.toBeInTheDocument()
   })
 })

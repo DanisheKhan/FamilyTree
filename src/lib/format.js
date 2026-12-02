@@ -1,8 +1,52 @@
 import { differenceInYears, format, isValid, parseISO } from 'date-fns'
 
+const PERSON_PASCAL_FIELDS = [
+  'first_name',
+  'last_name',
+  'nickname',
+  'birth_place',
+  'current_city',
+  'occupation',
+]
+
+/** Formats words in Pascal/Title Case while preserving spaces as the user types. */
+export function toPascalWordsLive(value) {
+  if (typeof value !== 'string') return ''
+  return value.replace(/([^\s-]+)/g, (segment) => {
+    if (!segment) return segment
+    return segment.charAt(0).toUpperCase() + segment.slice(1).toLowerCase()
+  })
+}
+
+/** Normalizes any name or text detail into trimmed Pascal/Title Case words. */
+export function toPascalWords(value) {
+  if (typeof value !== 'string') return ''
+  const collapsed = value.trim().replace(/\s+/g, ' ')
+  if (!collapsed) return ''
+  return toPascalWordsLive(collapsed)
+}
+
+/** Normalizes name, nickname, place, city, and occupation fields in a person payload. */
+export function normalizePersonTextFields(fields) {
+  if (!fields || typeof fields !== 'object') return fields
+  const next = { ...fields }
+  for (const key of PERSON_PASCAL_FIELDS) {
+    if (key in next && typeof next[key] === 'string') {
+      const formatted = toPascalWords(next[key])
+      next[key] = formatted || (key === 'first_name' || key === 'last_name' ? formatted : null)
+    }
+  }
+  return next
+}
+
 export function getFullName(person) {
   if (!person) return 'Unknown'
-  return [person.first_name, person.last_name].filter(Boolean).join(' ').trim() || 'Unknown'
+  const full = [person.first_name, person.last_name]
+    .filter(Boolean)
+    .map((part) => toPascalWords(part))
+    .filter(Boolean)
+    .join(' ')
+  return full || 'Unknown'
 }
 
 export function getInitials(nameOrPerson) {

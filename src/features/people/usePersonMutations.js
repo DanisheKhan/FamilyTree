@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { normalizePersonTextFields } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../auth/useSession'
 import { useInvalidateFamilyData } from './useFamilyData'
@@ -33,10 +34,11 @@ export function usePersonMutations() {
 
   const createPerson = useMutation({
     mutationFn: async (payload) => {
+      const normalized = normalizePersonTextFields(payload)
       const { data, error } = await supabase
         .from('persons')
         .insert({
-          ...payload,
+          ...normalized,
           created_by: user?.id ?? null,
         })
         .select(PERSON_RETURN_COLUMNS)
@@ -50,9 +52,10 @@ export function usePersonMutations() {
 
   const updatePerson = useMutation({
     mutationFn: async ({ id, values }) => {
+      const normalized = normalizePersonTextFields(values)
       const { data, error } = await supabase
         .from('persons')
-        .update(values)
+        .update(normalized)
         .eq('id', id)
         .select(PERSON_RETURN_COLUMNS)
         .single()

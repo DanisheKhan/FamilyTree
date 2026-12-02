@@ -5,12 +5,6 @@ import { PersonPicker } from '../../components/PersonPicker'
 import { EmptyState } from '../../components/ui/Avatar'
 import { useSession } from '../auth/useSession'
 import { useLanguage } from '../i18n/useLanguage'
-import {
-  AddChildModal,
-  AddParentModal,
-  AddSiblingModal,
-  SpouseUnionModal,
-} from '../links/RelationshipModals'
 import { PersonPhotoModal } from '../people/PersonPhotoModal'
 import { SidePanel } from './SidePanel'
 import { TreeCanvas } from './TreeCanvas'
@@ -157,6 +151,18 @@ export function TreePage() {
 
   const modalTargetPerson = relModal?.personId ? graph.personById.get(relModal.personId) : selectedPerson
 
+  const openQuickLinkPage = (relationType, personId) => {
+    const params = new URLSearchParams({
+      relation: relationType,
+      relativeId: personId,
+      from: 'tree',
+    })
+    if (viewMode === 'focus' && activeFocusId) {
+      params.set('focus', activeFocusId)
+    }
+    navigate(`/people/new?${params.toString()}`)
+  }
+
   return (
     <div className="relative flex flex-1 min-h-0 flex-col">
       <h1 className="sr-only">The Khan Family Tree</h1>
@@ -287,7 +293,7 @@ export function TreePage() {
             onFocusPerson={(pid) => switchToFocus(pid)}
             onOpenProfile={(pid) => navigate(`/people/${pid}`)}
             onOpenPhoto={(pid) => setRelModal({ type: 'photo', personId: pid })}
-            onQuickAdd={(pid) => setRelModal({ type: 'child', personId: pid })}
+            onQuickAdd={(pid) => openQuickLinkPage('child', pid)}
             onToggleCollapseHost={toggleCollapseHost}
             onClearSelection={() => {
               if (activeSelectedId) selectPerson('')
@@ -314,7 +320,7 @@ export function TreePage() {
                 onBackToDescendants={switchToDescendants}
                 onCompareRelation={(pid) => openRelationFinder(pid)}
                 onOpenRelatives={(pid) => openRelativesDirectory(pid)}
-                onOpenRelModal={(type) => setRelModal({ type, personId: selectedPerson.id })}
+                onOpenRelModal={(type) => openQuickLinkPage(type, selectedPerson.id)}
                 onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
               />
             </div>
@@ -322,48 +328,14 @@ export function TreePage() {
         </div>
       )}
 
-      {/* Inline Relationship & Portrait Photo Modals */}
+      {/* Portrait Photo Modal */}
       {modalTargetPerson ? (
-        <>
-          <AddParentModal
-            key={`parent-${modalTargetPerson.id}`}
-            open={relModal?.type === 'parent'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-          />
-          <SpouseUnionModal
-            key={`spouse-${modalTargetPerson.id}`}
-            open={relModal?.type === 'spouse'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-          />
-          <AddChildModal
-            key={`child-${modalTargetPerson.id}`}
-            open={relModal?.type === 'child'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-          />
-          <AddSiblingModal
-            key={`sibling-${modalTargetPerson.id}`}
-            open={relModal?.type === 'sibling'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-          />
-          <PersonPhotoModal
-            key={`photo-${modalTargetPerson.id}`}
-            open={relModal?.type === 'photo'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-          />
-        </>
+        <PersonPhotoModal
+          key={`photo-${modalTargetPerson.id}`}
+          open={relModal?.type === 'photo'}
+          onClose={() => setRelModal(null)}
+          person={modalTargetPerson}
+        />
       ) : null}
     </div>
   )

@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/FormFields'
 import { Modal } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
-import { getFullName, getYearFromDate } from '../../lib/format'
+import { getFullName, getYearFromDate, toPascalWords, toPascalWordsLive } from '../../lib/format'
 import { wouldCreateCycle } from '../../lib/relations/graph'
 import { usePersonMutations } from '../people/usePersonMutations'
 import { useUnionMutations } from '../unions/useUnionMutations'
@@ -19,14 +19,18 @@ function QuickNewPersonFields({ draft, setDraft }) {
         <Field label="First name" required>
           <Input
             value={draft.first_name}
-            onChange={(e) => setDraft((d) => ({ ...d, first_name: e.target.value }))}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, first_name: toPascalWordsLive(e.target.value) }))
+            }
             placeholder="First name"
           />
         </Field>
         <Field label="Last name" required>
           <Input
             value={draft.last_name}
-            onChange={(e) => setDraft((d) => ({ ...d, last_name: e.target.value }))}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, last_name: toPascalWordsLive(e.target.value) }))
+            }
             placeholder="Khan"
           />
         </Field>
@@ -67,8 +71,8 @@ function buildQuickPersonPayload(draft) {
   const year = (draft.birth_year || '').trim()
   const hasYear = /^\d{4}$/.test(year)
   return {
-    first_name: draft.first_name.trim(),
-    last_name: draft.last_name.trim() || 'Khan',
+    first_name: toPascalWords(draft.first_name),
+    last_name: toPascalWords(draft.last_name) || 'Khan',
     gender: draft.gender,
     birth_precision: hasYear ? 'year' : 'day',
     birth_date: hasYear ? `${year}-01-01` : null,

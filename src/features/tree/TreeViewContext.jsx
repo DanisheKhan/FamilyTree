@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { computeGenerationDepths } from '../../lib/relations/kinship'
 import { buildFocusTreeLayout } from '../../lib/treeLayout/focusLayout'
@@ -14,13 +14,51 @@ export function TreeViewProvider({ children }) {
     if (settings?.default_root_person_id && graph.personById.has(settings.default_root_person_id)) {
       return settings.default_root_person_id
     }
-    const dated = [...persons]
-      .filter((p) => p.birth_date)
-      .sort((a, b) => a.birth_date.localeCompare(b.birth_date))
-    return dated[0]?.id || persons[0]?.id || ''
-  }, [settings, persons, graph.personById])
+    if (persons.length === 0) return ''
+
+    // Prefer top-level ancestors (0 recorded parents) so Descendants defaults to
+    // the top of the family tree even before birth dates or default root are set.
+    const topAncestors = persons.filter((p) => (graph.parentsOf.get(p.id) || []).length === 0)
+    const candidates = topAncestors.length > 0 ? topAncestors : persons
+
+    const countDescendants = (startId) => {
+      const seen = new Set([startId])
+      const queue = [startId]
+      while (queue.length > 0) {
+        const cur = queue.shift()
+        for (const c of graph.childrenOf.get(cur) || []) {
+          if (!seen.has(c.childId)) {
+            seen.add(c.childId)
+            queue.push(c.childId)
+          }
+        }
+      }
+      return seen.size - 1
+    }
+
+    const sorted = [...candidates].sort((a, b) => {
+      // Primary: pick the top ancestor whose subtree spans the most descendants
+      const descDiff = countDescendants(b.id) - countDescendants(a.id)
+      if (descDiff !== 0) return descDiff
+
+      // Secondary: earliest recorded birth date
+      if (a.birth_date && b.birth_date) {
+        const dateCmp = a.birth_date.localeCompare(b.birth_date)
+        if (dateCmp !== 0) return dateCmp
+      } else if (a.birth_date !== b.birth_date) {
+        return a.birth_date ? -1 : 1
+      }
+
+      // Tie-break within the same couple cleanly
+      if (a.gender !== b.gender) return a.gender === 'male' ? -1 : 1
+      return (a.created_at || '').localeCompare(b.created_at || '')
+    })
+
+    return sorted[0]?.id || persons[0]?.id || ''
+  }, [settings, persons, graph])
 
   const focusParam = searchParams.get('focus')
+  const personParam = searchParams.get('person')
   const [localViewMode, setLocalViewMode] = useState('descendants')
   const [rootPersonId, setRootPersonId] = useState('')
   const [focusPersonId, setFocusPersonId] = useState('')
@@ -84,7 +122,8 @@ export function TreeViewProvider({ children }) {
 
   const activeRootId =
     rootPersonId && graph.personById.has(rootPersonId) ? rootPersonId : defaultRootId
-  const candidateSelectedId = selectedPersonId !== undefined ? selectedPersonId : focusParam || ''
+  const candidateSelectedId =
+    selectedPersonId !== undefined ? selectedPersonId : focusParam || personParam || ''
   const activeSelectedId =
     candidateSelectedId && graph.personById.has(candidateSelectedId) ? candidateSelectedId : ''
   const activeFocusId =
@@ -255,16 +294,46 @@ export function TreeViewProvider({ children }) {
     [viewMode, switchToFocus, locatePerson],
   )
 
+  const pannedPersonParamRef = useRef('')
+
+  useEffect(() => {
+    if (!personParam) {
+      pannedPersonParamRef.current = ''
+      return
+    }
+    if (pannedPersonParamRef.current === personParam) return
+    const loc = layout.cardLocations?.get(personParam)
+    if (!loc) return
+
+    pannedPersonParamRef.current = personParam
+    window.setTimeout(() => {
+      controlsRef.current?.focusPoint(loc.x, loc.y)
+    }, 60)
+  }, [personParam, layout.cardLocations])
+
+  const selectReturnedPerson = useCallback(
+    (pid) => {
+      setSelectedPersonId(pid)
+      if (pid) pulseHighlight(pid)
+    },
+    [setSelectedPersonId, pulseHighlight],
+  )
+
   const selectPerson = useCallback(
     (pid) => {
       if (!pid) {
         setSelectedPersonId('')
         setHighlightedPersonId('')
+        if (searchParams.get('person')) {
+          const next = new URLSearchParams(searchParams)
+          next.delete('person')
+          setSearchParams(next, { replace: true })
+        }
         return
       }
       handleJumpSearch(pid)
     },
-    [handleJumpSearch, setSelectedPersonId, setHighlightedPersonId],
+    [handleJumpSearch, searchParams, setSearchParams, setSelectedPersonId, setHighlightedPersonId],
   )
 
   const resetToDefaultRoot = useCallback(() => {
@@ -352,6 +421,7 @@ export function TreeViewProvider({ children }) {
       switchToDescendants,
       switchToFocus,
       selectPerson,
+      selectReturnedPerson,
       locatePerson,
       handleSelectCard,
       handleDoubleClickCard,
@@ -398,6 +468,7 @@ export function TreeViewProvider({ children }) {
       switchToDescendants,
       switchToFocus,
       selectPerson,
+      selectReturnedPerson,
       locatePerson,
       handleSelectCard,
       handleDoubleClickCard,

@@ -65,7 +65,7 @@ export function Avatar({
       {showStatusDot && person ? (
         <span
           className={`pointer-events-none absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface ${
-            person.is_living ? 'bg-accent' : 'bg-text-muted/60'
+            person.is_living ? 'bg-accent' : 'bg-neutral-400'
           }`}
         />
       ) : null}
