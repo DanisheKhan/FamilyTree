@@ -138,4 +138,116 @@ describe('household tree layout', () => {
       }
     }
   })
+
+  it('connects all 3 wives distinctly with an upper arch for the 3rd wife in Descendants layout', () => {
+    const persons = [
+      { id: 'parent', first_name: 'Parent', last_name: 'Khan', gender: 'male' },
+      { id: 'ishaque', first_name: 'Ishaque', last_name: 'Khan', gender: 'male' },
+      { id: 'khairun', first_name: 'Khairun', last_name: 'Khan', gender: 'female' },
+      { id: 'shakila', first_name: 'Shakila', last_name: 'Bi', gender: 'female' },
+      { id: 'zulekha', first_name: 'Zulekha', last_name: 'Zabi', gender: 'female' },
+      { id: 'c1', first_name: 'ChildOne', last_name: 'Khan', gender: 'male' },
+      { id: 'c2', first_name: 'ChildTwo', last_name: 'Khan', gender: 'female' },
+      { id: 'c3', first_name: 'ChildThree', last_name: 'Khan', gender: 'male' },
+    ]
+    const unions = [
+      { id: 'u1', partner1_id: 'ishaque', partner2_id: 'khairun', status: 'married', start_date: '1980-01-01' },
+      { id: 'u2', partner1_id: 'ishaque', partner2_id: 'shakila', status: 'married', start_date: '1985-01-01' },
+      { id: 'u3', partner1_id: 'ishaque', partner2_id: 'zulekha', status: 'married', start_date: '1990-01-01' },
+    ]
+    const links = [
+      { child_id: 'ishaque', parent_id: 'parent', kind: 'biological' },
+      { child_id: 'c1', parent_id: 'ishaque', kind: 'biological' },
+      { child_id: 'c1', parent_id: 'khairun', kind: 'biological' },
+      { child_id: 'c2', parent_id: 'ishaque', kind: 'biological' },
+      { child_id: 'c2', parent_id: 'shakila', kind: 'biological' },
+      { child_id: 'c3', parent_id: 'ishaque', kind: 'biological' },
+      { child_id: 'c3', parent_id: 'zulekha', kind: 'biological' },
+    ]
+    const multiGraph = buildFamilyGraph(persons, unions, links)
+    const layout = buildDescendantsTreeLayout(multiGraph, 'parent')
+
+    const ishaqueNode = layout.nodes.find((n) => n.id === 'ishaque')
+    expect(ishaqueNode.unions).toHaveLength(3)
+    expect(ishaqueNode.unions.map((u) => u.union.id)).toEqual(['u1', 'u2', 'u3'])
+    expect(ishaqueNode.unions.map((u) => u.spouseCenterX)).toEqual([
+      ishaqueNode.cards[0].x + ishaqueNode.cards[0].width / 2,
+      ishaqueNode.cards[2].x + ishaqueNode.cards[2].width / 2,
+      ishaqueNode.cards[3].x + ishaqueNode.cards[3].width / 2,
+    ])
+
+    const thirdUnion = ishaqueNode.unions[2]
+    expect(thirdUnion.isAdjacentToHost).toBe(false)
+    expect(thirdUnion.hostArchX).toBeGreaterThan(thirdUnion.hostCenterX)
+    expect(thirdUnion.dotX).toBeGreaterThan(ishaqueNode.cards[2].x + ishaqueNode.cards[2].width)
+    expect(thirdUnion.dotX).toBeLessThan(ishaqueNode.cards[3].x)
+    expect(thirdUnion.archY).toBeLessThan(thirdUnion.cardTopY)
+
+    // Each wife's child group connects from its respective union anchor
+    const thirdGroup = layout.childGroups.find((g) => g.unionId === 'u3')
+    expect(thirdGroup).toBeTruthy()
+    expect(thirdGroup.spouseId).toBe('zulekha')
+    expect(thirdGroup.anchor.x).toBe(thirdUnion.dotX)
+    expect(thirdGroup.anchor.y).toBe(thirdUnion.archY)
+
+    for (let i = 0; i < layout.cards.length; i += 1) {
+      for (let j = i + 1; j < layout.cards.length; j += 1) {
+        expect(boxesOverlap(layout.cards[i], layout.cards[j])).toBe(false)
+      }
+    }
+  })
+
+  it('connects 3 wives cleanly via arches in Focus layout without cutting through cards', () => {
+    const persons = [
+      { id: 'parent', first_name: 'Parent', last_name: 'Khan', gender: 'male' },
+      { id: 'sib', first_name: 'Sibling', last_name: 'Khan', gender: 'male' },
+      { id: 'ishaque', first_name: 'Ishaque', last_name: 'Khan', gender: 'male' },
+      { id: 'khairun', first_name: 'Khairun', last_name: 'Khan', gender: 'female' },
+      { id: 'shakila', first_name: 'Shakila', last_name: 'Bi', gender: 'female' },
+      { id: 'zulekha', first_name: 'Zulekha', last_name: 'Zabi', gender: 'female' },
+      { id: 'c3', first_name: 'ChildThree', last_name: 'Khan', gender: 'male' },
+    ]
+    const unions = [
+      { id: 'u1', partner1_id: 'ishaque', partner2_id: 'khairun', status: 'married', start_date: '1980-01-01' },
+      { id: 'u2', partner1_id: 'ishaque', partner2_id: 'shakila', status: 'married', start_date: '1985-01-01' },
+      { id: 'u3', partner1_id: 'ishaque', partner2_id: 'zulekha', status: 'married', start_date: '1990-01-01' },
+    ]
+    const links = [
+      { child_id: 'ishaque', parent_id: 'parent', kind: 'biological' },
+      { child_id: 'sib', parent_id: 'parent', kind: 'biological' },
+      { child_id: 'c3', parent_id: 'ishaque', kind: 'biological' },
+      { child_id: 'c3', parent_id: 'zulekha', kind: 'biological' },
+    ]
+    const multiGraph = buildFamilyGraph(persons, unions, links)
+
+    // With sibling on the left: 1st wife adjacent, 2nd & 3rd via upper arches
+    const focusWithSib = buildFocusTreeLayout(multiGraph, 'ishaque')
+    const centerUnions = focusWithSib.unionLines.filter((u) => u.scope === 'center')
+    expect(centerUnions).toHaveLength(3)
+    expect(centerUnions.map((u) => u.isArch)).toEqual([false, true, true])
+    expect(centerUnions[2].archY).toBeLessThan(centerUnions[1].archY)
+
+    const ishaqueCard = focusWithSib.cards.find((c) => c.person.id === 'ishaque')
+    const childLine = focusWithSib.lines.find((l) => l.toId === 'c3')
+    expect(childLine.x1).toBe(centerUnions[2].dotX)
+    expect(childLine.y1).toBe(centerUnions[2].archY)
+    expect(childLine.midY).toBeGreaterThan(ishaqueCard.y + ishaqueCard.height)
+
+    for (let i = 0; i < focusWithSib.cards.length; i += 1) {
+      for (let j = i + 1; j < focusWithSib.cards.length; j += 1) {
+        expect(boxesOverlap(focusWithSib.cards[i], focusWithSib.cards[j])).toBe(false)
+      }
+    }
+
+    // Without siblings: 1st wife left, 2nd wife right, 3rd wife via upper arch
+    const noSibGraph = buildFamilyGraph(
+      persons.filter((p) => p.id !== 'sib'),
+      unions,
+      links.filter((l) => l.child_id !== 'sib'),
+    )
+    const focusNoSib = buildFocusTreeLayout(noSibGraph, 'ishaque')
+    const noSibUnions = focusNoSib.unionLines.filter((u) => u.scope === 'center')
+    expect(noSibUnions).toHaveLength(3)
+    expect(noSibUnions.map((u) => u.isArch)).toEqual([false, false, true])
+  })
 })

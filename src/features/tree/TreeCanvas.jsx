@@ -163,6 +163,104 @@ function UnionMarker({ x, y, status, isActive }) {
   )
 }
 
+function UnionConnector({
+  isArch,
+  x1,
+  x2,
+  y,
+  dotX,
+  hostArchX,
+  spouseCenterX,
+  cardTopY,
+  archY,
+  status,
+  active,
+  dimmed,
+  payload,
+  onShowHover,
+  onHideHover,
+}) {
+  const isDashed = status === 'divorced' || status === 'separated'
+  const strokeColor = active ? 'var(--tree-line-active)' : 'var(--tree-line-strong)'
+  const markerY = isArch ? archY : y
+  const dashArray = isDashed ? '6 4' : undefined
+
+  if (isArch) {
+    const archD = buildTopArchPath(hostArchX, cardTopY, spouseCenterX, archY)
+    return (
+      <g opacity={dimmed ? 0.25 : 1}>
+        <path
+          d={archD}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={active ? 2.6 : 2}
+          strokeDasharray={dashArray}
+          strokeLinecap="round"
+        />
+        <UnionMarker x={dotX} y={markerY} status={status} isActive={active} />
+        <path
+          d={archD}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={16}
+          className="pointer-events-auto cursor-help"
+          onMouseEnter={(e) => onShowHover(e, payload)}
+          onMouseMove={(e) => onShowHover(e, payload)}
+          onMouseLeave={onHideHover}
+        />
+        <circle
+          cx={dotX}
+          cy={markerY}
+          r={12}
+          fill="transparent"
+          className="pointer-events-auto cursor-help"
+          onMouseEnter={(e) => onShowHover(e, payload)}
+          onMouseMove={(e) => onShowHover(e, payload)}
+          onMouseLeave={onHideHover}
+        />
+      </g>
+    )
+  }
+
+  return (
+    <g opacity={dimmed ? 0.25 : 1}>
+      <line
+        x1={x1}
+        y1={y}
+        x2={x2}
+        y2={y}
+        stroke={strokeColor}
+        strokeWidth={active ? 2.8 : 2.1}
+        strokeDasharray={dashArray}
+        strokeLinecap="round"
+      />
+      <UnionMarker x={dotX} y={markerY} status={status} isActive={active} />
+      <line
+        x1={x1}
+        y1={y}
+        x2={x2}
+        y2={y}
+        stroke="transparent"
+        strokeWidth={16}
+        className="pointer-events-auto cursor-help"
+        onMouseEnter={(e) => onShowHover(e, payload)}
+        onMouseMove={(e) => onShowHover(e, payload)}
+        onMouseLeave={onHideHover}
+      />
+      <circle
+        cx={dotX}
+        cy={markerY}
+        r={12}
+        fill="transparent"
+        className="pointer-events-auto cursor-help"
+        onMouseEnter={(e) => onShowHover(e, payload)}
+        onMouseMove={(e) => onShowHover(e, payload)}
+        onMouseLeave={onHideHover}
+      />
+    </g>
+  )
+}
+
 function RelationHoverCard({ hoveredEdge, containerSize }) {
   const { isUrdu } = useLanguage()
   if (!hoveredEdge) return null
@@ -704,7 +802,7 @@ export function TreeCanvas({
       : layout.unionLines.map((u) => ({
           key: `pill-${u.key}`,
           x: u.dotX,
-          y: u.y,
+          y: u.isArch ? u.archY : u.y,
           label: u.bloodLabel,
         }))
 
@@ -784,14 +882,8 @@ export function TreeCanvas({
                   {layout.nodes.flatMap((node) =>
                     node.unions.map((u) => {
                       const edgeKey = `u-${u.union.id}`
-                      const isDashed =
-                        u.union.status === 'divorced' || u.union.status === 'separated'
                       const active = isEdgeHighlighted(u.union.partner1_id, u.union.partner2_id, edgeKey)
                       const dimmed = lineageTrace?.active && !active
-                      const strokeColor = active
-                        ? 'var(--tree-line-active)'
-                        : 'var(--tree-line-strong)'
-
                       const childGroup = layout.childGroups.find((g) => g.unionId === u.union.id)
                       const childCount = childGroup ? childGroup.targets.length : 0
                       const payload = buildUnionHoverPayload(
@@ -804,90 +896,25 @@ export function TreeCanvas({
                         childCount,
                       )
 
-                      if (u.isAdjacentToHost) {
-                        return (
-                          <g key={edgeKey} opacity={dimmed ? 0.25 : 1}>
-                            <line
-                              x1={u.leftX}
-                              y1={u.dotY}
-                              x2={u.rightX}
-                              y2={u.dotY}
-                              stroke={strokeColor}
-                              strokeWidth={active ? 2.8 : 2.1}
-                              strokeDasharray={isDashed ? '6 4' : undefined}
-                              strokeLinecap="round"
-                            />
-                            <UnionMarker
-                              x={u.dotX}
-                              y={u.dotY}
-                              status={u.union.status}
-                              isActive={active}
-                            />
-                            {/* Invisible interactive hover target for union rail + marker */}
-                            <line
-                              x1={u.leftX}
-                              y1={u.dotY}
-                              x2={u.rightX}
-                              y2={u.dotY}
-                              stroke="transparent"
-                              strokeWidth={16}
-                              className="pointer-events-auto cursor-help"
-                              onMouseEnter={(e) => showEdgeHover(e, payload)}
-                              onMouseMove={(e) => showEdgeHover(e, payload)}
-                              onMouseLeave={() => setHoveredEdge(null)}
-                            />
-                            <circle
-                              cx={u.dotX}
-                              cy={u.dotY}
-                              r={12}
-                              fill="transparent"
-                              className="pointer-events-auto cursor-help"
-                              onMouseEnter={(e) => showEdgeHover(e, payload)}
-                              onMouseMove={(e) => showEdgeHover(e, payload)}
-                              onMouseLeave={() => setHoveredEdge(null)}
-                            />
-                          </g>
-                        )
-                      }
-
-                      const archD = buildTopArchPath(u.hostCenterX, u.cardTopY, u.spouseCenterX, u.archY)
                       return (
-                        <g key={edgeKey} opacity={dimmed ? 0.25 : 1}>
-                          <path
-                            d={archD}
-                            fill="none"
-                            stroke={strokeColor}
-                            strokeWidth={active ? 2.6 : 2}
-                            strokeDasharray={isDashed ? '6 4' : undefined}
-                            strokeLinecap="round"
-                          />
-                          <UnionMarker
-                            x={u.dotX}
-                            y={u.archY}
-                            status={u.union.status}
-                            isActive={active}
-                          />
-                          <path
-                            d={archD}
-                            fill="none"
-                            stroke="transparent"
-                            strokeWidth={16}
-                            className="pointer-events-auto cursor-help"
-                            onMouseEnter={(e) => showEdgeHover(e, payload)}
-                            onMouseMove={(e) => showEdgeHover(e, payload)}
-                            onMouseLeave={() => setHoveredEdge(null)}
-                          />
-                          <circle
-                            cx={u.dotX}
-                            cy={u.archY}
-                            r={12}
-                            fill="transparent"
-                            className="pointer-events-auto cursor-help"
-                            onMouseEnter={(e) => showEdgeHover(e, payload)}
-                            onMouseMove={(e) => showEdgeHover(e, payload)}
-                            onMouseLeave={() => setHoveredEdge(null)}
-                          />
-                        </g>
+                        <UnionConnector
+                          key={edgeKey}
+                          isArch={!u.isAdjacentToHost}
+                          x1={u.leftX}
+                          x2={u.rightX}
+                          y={u.dotY}
+                          dotX={u.dotX}
+                          hostArchX={u.hostArchX ?? u.hostCenterX}
+                          spouseCenterX={u.spouseCenterX}
+                          cardTopY={u.cardTopY}
+                          archY={u.archY}
+                          status={u.union.status}
+                          active={active}
+                          dimmed={dimmed}
+                          payload={payload}
+                          onShowHover={showEdgeHover}
+                          onHideHover={() => setHoveredEdge(null)}
+                        />
                       )
                     }),
                   )}
@@ -897,7 +924,7 @@ export function TreeCanvas({
                     const startX = group.anchor.x
                     const startY = group.anchor.y
                     const childTopY = group.targets[0].y
-                    const staggerOffset = group.unionIndex % 2 === 1 ? -10 : 0
+                    const staggerOffset = (group.unionIndex % 3) * -9
                     const barY = childTopY - (ROW_HEIGHT - CARD_HEIGHT) / 2 + staggerOffset
 
                     return (
@@ -950,7 +977,7 @@ export function TreeCanvas({
               ) : (
                 <>
                   {layout.lines.map((line) => {
-                    const midY = (line.y1 + line.y2) / 2
+                    const midY = line.midY ?? (line.y1 + line.y2) / 2
                     const active =
                       isEdgeHighlighted(line.fromId, line.toId, line.key) ||
                       (line.fromPartnerId ? isEdgeHighlighted(line.fromPartnerId, line.toId, line.key) : false)
@@ -991,7 +1018,6 @@ export function TreeCanvas({
                     )
                   })}
                   {layout.unionLines.map((u) => {
-                    const isDashed = u.status === 'divorced' || u.status === 'separated'
                     const active = isEdgeHighlighted(u.partner1Id, u.partner2Id, u.key)
                     const dimmed = lineageTrace?.active && !active
                     const payload = buildUnionHoverPayload(
@@ -1003,41 +1029,24 @@ export function TreeCanvas({
                     )
 
                     return (
-                      <g key={u.key} opacity={dimmed ? 0.25 : 1}>
-                        <line
-                          x1={u.x1}
-                          y1={u.y}
-                          x2={u.x2}
-                          y2={u.y}
-                          stroke={active ? 'var(--tree-line-active)' : 'var(--tree-line-strong)'}
-                          strokeWidth={active ? 2.8 : 2.1}
-                          strokeDasharray={isDashed ? '6 4' : undefined}
-                          strokeLinecap="round"
-                        />
-                        <UnionMarker x={u.dotX} y={u.y} status={u.status} isActive={active} />
-                        <line
-                          x1={u.x1}
-                          y1={u.y}
-                          x2={u.x2}
-                          y2={u.y}
-                          stroke="transparent"
-                          strokeWidth={16}
-                          className="pointer-events-auto cursor-help"
-                          onMouseEnter={(e) => showEdgeHover(e, payload)}
-                          onMouseMove={(e) => showEdgeHover(e, payload)}
-                          onMouseLeave={() => setHoveredEdge(null)}
-                        />
-                        <circle
-                          cx={u.dotX}
-                          cy={u.y}
-                          r={12}
-                          fill="transparent"
-                          className="pointer-events-auto cursor-help"
-                          onMouseEnter={(e) => showEdgeHover(e, payload)}
-                          onMouseMove={(e) => showEdgeHover(e, payload)}
-                          onMouseLeave={() => setHoveredEdge(null)}
-                        />
-                      </g>
+                      <UnionConnector
+                        key={u.key}
+                        isArch={Boolean(u.isArch)}
+                        x1={u.x1}
+                        x2={u.x2}
+                        y={u.y}
+                        dotX={u.dotX}
+                        hostArchX={u.hostArchX}
+                        spouseCenterX={u.spouseCenterX}
+                        cardTopY={u.cardTopY}
+                        archY={u.archY}
+                        status={u.status}
+                        active={active}
+                        dimmed={dimmed}
+                        payload={payload}
+                        onShowHover={showEdgeHover}
+                        onHideHover={() => setHoveredEdge(null)}
+                      />
                     )
                   })}
                 </>

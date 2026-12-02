@@ -176,7 +176,10 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
 
       if (i < orderedSlots.length - 1) {
         const nextSlot = orderedSlots[i + 1]
-        const spouseSlot = slot.type === 'spouse' ? slot : nextSlot
+        // Before the host slot (i = 0 when 2+ spouses), the spouse sits on the left (`slot`).
+        // At or after the host slot, the newly paired spouse always sits on the right (`nextSlot`).
+        const spouseOnLeft = nextSlot.type === 'host'
+        const spouseSlot = spouseOnLeft ? slot : nextSlot
         const gap = getSpouseGap(spouseSlot.bloodLabel)
         const isAdjacentToHost = slot.type === 'host' || nextSlot.type === 'host'
 
@@ -188,7 +191,7 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
           dotX: cursorX + CARD_WIDTH + gap / 2,
           isAdjacentToHost,
           hostCardIndex: orderedSlots.findIndex((s) => s.type === 'host'),
-          spouseCardIndex: slot.type === 'spouse' ? i : i + 1,
+          spouseCardIndex: spouseOnLeft ? i : i + 1,
         })
 
         cursorX += CARD_WIDTH + gap
@@ -378,8 +381,12 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
       const dotY = topY + CARD_HEIGHT / 2
       const hostCard = positionedCards[anchor.hostCardIndex]
       const spouseCard = positionedCards[anchor.spouseCardIndex]
+      const hostCenterX = hostCard.x + CARD_WIDTH / 2
       const archTier = anchor.isAdjacentToHost ? 0 : ++nonAdjacentCount
-      const archY = topY - 18 - (archTier - 1) * 14
+      const archY = topY - 18 - (archTier - 1) * 12
+      const hostArchX = anchor.isAdjacentToHost
+        ? hostCenterX
+        : Math.min(hostCard.x + CARD_WIDTH - 24, hostCenterX + 28 + (archTier - 1) * 12)
       const unionObj = {
         ...anchor,
         unionIndex: uIdx,
@@ -388,7 +395,8 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
         archY,
         leftX: leftX + anchor.leftCardX + CARD_WIDTH,
         rightX: leftX + anchor.rightCardX,
-        hostCenterX: hostCard.x + CARD_WIDTH / 2,
+        hostCenterX,
+        hostArchX,
         spouseCenterX: spouseCard.x + CARD_WIDTH / 2,
         cardTopY: topY,
         cardBottomY: topY + CARD_HEIGHT,
