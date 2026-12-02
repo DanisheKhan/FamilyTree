@@ -3,11 +3,11 @@ import { getFullName } from '../format'
 import { getOtherPartnerId } from '../relations/graph'
 import { getBloodRelationLabel } from '../relations/kinship'
 
-export const CARD_WIDTH = 248
-export const CARD_HEIGHT = 82
+export const CARD_WIDTH = 216
+export const CARD_HEIGHT = 126
 export const SPOUSE_GAP = 54
 export const SPOUSE_GAP_WITH_PILL = 136
-export const ROW_HEIGHT = 178
+export const ROW_HEIGHT = 220
 export const SIBLING_SEPARATION = 26
 export const SUBTREE_SEPARATION = 44
 

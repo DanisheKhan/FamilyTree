@@ -8,6 +8,7 @@ export function Avatar({
   person,
   name,
   size = 'md',
+  circle = false,
   showStatusDot = false,
   previewOnClick = false,
   className = '',
@@ -27,7 +28,7 @@ export function Avatar({
     xs: 'h-7 w-7 text-[11px]',
     sm: 'h-8 w-8 text-xs',
     md: 'h-10 w-10 text-xs',
-    card: 'h-12 w-12 text-sm',
+    card: 'h-11 w-11 text-[13px]',
     lg: 'h-14 w-14 text-base',
     xl: 'h-20 w-20 text-lg',
   }
@@ -51,7 +52,7 @@ export function Avatar({
           loading="lazy"
           decoding="async"
           onError={() => setFailedUrl(photoUrl)}
-          className="h-full w-full rounded-[11px] object-cover object-top"
+          className={`h-full w-full ${circle ? 'rounded-full' : 'rounded-[11px]'} object-cover object-top`}
         />
       ) : (
         initials
@@ -59,7 +60,7 @@ export function Avatar({
       {canPreview ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[11px] bg-primary/45 text-white opacity-0 transition-opacity duration-150 group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100"
+          className={`pointer-events-none absolute inset-0 flex items-center justify-center ${circle ? 'rounded-full' : 'rounded-[11px]'} bg-primary/45 text-white opacity-0 transition-opacity duration-150 group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100`}
         >
           <ZoomIn className="h-3.5 w-3.5 drop-shadow" />
         </span>
@@ -74,7 +75,7 @@ export function Avatar({
     </>
   )
 
-  const sharedClasses = `relative inline-flex shrink-0 items-center justify-center rounded-xl border border-border/80 font-mono font-semibold ${
+  const sharedClasses = `relative inline-flex shrink-0 items-center justify-center p-0 leading-none ${circle ? 'rounded-full' : 'rounded-xl'} border border-black/[0.07] font-mono font-semibold ${
     sizes[size] || sizes.md
   } ${className}`
 

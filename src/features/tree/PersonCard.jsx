@@ -35,14 +35,21 @@ export const PersonCard = memo(function PersonCard({
     : ''
 
   const borderClasses = isLinkedDuplicate
-    ? 'border-[1.5px] border-dashed border-primary/55 bg-surface-duplicate hover:border-primary'
+    ? 'border-[1.5px] border-dashed border-primary/50 bg-surface-duplicate hover:border-primary'
     : selected || isCenter
-      ? 'border-2 border-primary bg-surface ring-4 ring-primary/15'
+      ? 'border-[1.5px] border-primary bg-surface ring-2 ring-primary/15'
       : highlighted
-        ? 'border-2 border-accent bg-surface ring-4 ring-accent/20'
+        ? 'border-[1.5px] border-accent bg-surface ring-2 ring-accent/20'
         : isDeceased
-          ? 'border border-border bg-surface-deceased hover:border-primary/55 hover:shadow-md'
-          : 'border border-border bg-surface hover:border-primary/55 hover:shadow-md'
+          ? 'border border-border/80 bg-surface-deceased/95 hover:border-primary/40 hover:shadow-sm'
+          : 'border border-border/90 bg-surface hover:border-primary/45 hover:shadow-md'
+
+  const crestBg = isDeceased
+    ? 'var(--surface-muted)'
+    : isFemale
+      ? 'var(--female-tint)'
+      : 'var(--male-tint)'
+  const genderBarColor = isFemale ? 'var(--female-bar)' : 'var(--male-bar)'
 
   const locationOrRole = isLinkedDuplicate
     ? null
@@ -74,70 +81,8 @@ export const PersonCard = memo(function PersonCard({
       }}
       onMouseEnter={() => onHoverChange?.(person.id)}
       onMouseLeave={() => onHoverChange?.('')}
-      className={`tree-card-item group absolute transition-opacity duration-150 ${dimmed ? 'opacity-40' : 'opacity-100'}`}
+      className={`tree-card-item group absolute transition-opacity duration-150 hover:z-20 ${dimmed ? 'opacity-40' : 'opacity-100'}`}
     >
-      {/* Hover quick-action pill positioned cleanly ABOVE the card with an invisible hover bridge */}
-      <div className="pointer-events-none absolute -top-8 right-1.5 z-30 pb-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-        <div className="flex items-center gap-0.5 rounded-full border border-border bg-surface px-1 py-0.5 shadow-md">
-          {!isCenter ? (
-            <button
-              type="button"
-              title={`Focus tree on ${person.first_name}`}
-              aria-label={`Focus tree on ${getFullName(person)}`}
-              onClick={(e) => {
-                e.stopPropagation()
-                onFocusPerson?.(person.id)
-              }}
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
-            >
-              <Crosshair className="h-3 w-3" />
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            title={`Open ${person.first_name}'s profile`}
-            aria-label={`Open ${getFullName(person)}'s profile`}
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpenProfile?.(person.id)
-            }}
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
-          >
-            <ExternalLink className="h-3 w-3" />
-          </button>
-
-          {canEdit ? (
-            <>
-              <button
-                type="button"
-                title={`Upload photo for ${person.first_name}`}
-                aria-label={`Upload photo for ${getFullName(person)}`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onOpenPhoto?.(person.id)
-                }}
-                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
-              >
-                <Camera className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                title={`Add child for ${person.first_name}`}
-                aria-label={`Add child for ${getFullName(person)}`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onQuickAdd?.(person.id)
-                }}
-                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
-              >
-                <Plus className="h-3 w-3" />
-              </button>
-            </>
-          ) : null}
-        </div>
-      </div>
-
       <div
         onClick={(e) => {
           e.stopPropagation()
@@ -150,17 +95,110 @@ export const PersonCard = memo(function PersonCard({
         style={{
           boxShadow: selected || isCenter ? 'var(--shadow-card-hover)' : 'var(--shadow-card)',
         }}
-        className={`relative flex h-full w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl pr-3.5 pl-4 text-left transition-[border-color,box-shadow] duration-150 ${borderClasses}`}
+        className={`relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-t-[28px] rounded-b-[16px] text-center transition-[border-color,box-shadow] duration-150 ${borderClasses}`}
       >
-        {/* Inset rounded gender accent pill (never clipped by card corner radius) */}
-        <span
-          aria-hidden="true"
-          className="absolute top-2.5 bottom-2.5 left-1.5 z-10 w-[3.5px] rounded-full"
-          style={{ backgroundColor: isFemale ? 'var(--female-bar)' : 'var(--male-bar)' }}
-        />
+        {/* Top Heritage Crest Band with symmetric wings around the portrait medallion */}
+        <div
+          className="relative flex h-9 shrink-0 items-center justify-between border-b border-border/50 px-3"
+          style={{ backgroundColor: crestBg }}
+        >
+          {/* Subtle top gender accent bar */}
+          <span
+            aria-hidden="true"
+            className="absolute top-0 left-1/2 h-[2.5px] w-10 -translate-x-1/2 rounded-b-full"
+            style={{ backgroundColor: genderBarColor }}
+          />
 
-        <Avatar person={person} size="card" showStatusDot previewOnClick />
+          {/* Left wing: Generation / Focus indicator at rest, Focus & Profile actions on hover */}
+          <div className="relative z-20 flex items-center">
+            {isCenter ? (
+              <span
+                className={`rounded-full bg-primary px-1.5 text-[9px] font-semibold uppercase tracking-wider text-white transition-opacity duration-150 group-hover:opacity-0 ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.45] normal-case' : 'py-0.5'}`}
+              >
+                {t('focus')}
+              </span>
+            ) : genNumber && zoomTier !== 'compact' ? (
+              <span className="font-mono text-[10px] font-semibold text-text-muted/80 transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0">
+                G{genNumber}
+              </span>
+            ) : null}
 
+            <div className="pointer-events-none absolute left-0 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+              {!isCenter ? (
+                <button
+                  type="button"
+                  title={`Focus tree on ${person.first_name}`}
+                  aria-label={`Focus tree on ${getFullName(person)}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onFocusPerson?.(person.id)
+                  }}
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-surface/90 text-text-muted shadow-xs ring-1 ring-border/70 transition-colors hover:bg-surface hover:text-primary"
+                >
+                  <Crosshair className="h-3 w-3" />
+                </button>
+              ) : null}
+              <button
+                type="button"
+                title={`Open ${person.first_name}'s profile`}
+                aria-label={`Open ${getFullName(person)}'s profile`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenProfile?.(person.id)
+                }}
+                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-surface/90 text-text-muted shadow-xs ring-1 ring-border/70 transition-colors hover:bg-surface hover:text-primary"
+              >
+                <ExternalLink className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+
+          {/* Right wing: Linked indicator at rest, Photo & Add Child actions on hover */}
+          <div className="relative z-20 flex items-center justify-end">
+            {isLinkedDuplicate ? (
+              <Link2
+                className="h-3.5 w-3.5 text-primary transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0"
+                aria-label="Linked duplicate card"
+              />
+            ) : null}
+
+            {canEdit ? (
+              <div className="pointer-events-none absolute right-0 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                <button
+                  type="button"
+                  title={`Upload photo for ${person.first_name}`}
+                  aria-label={`Upload photo for ${getFullName(person)}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onOpenPhoto?.(person.id)
+                  }}
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-surface/90 text-text-muted shadow-xs ring-1 ring-border/70 transition-colors hover:bg-surface hover:text-primary"
+                >
+                  <Camera className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  title={`Add child for ${person.first_name}`}
+                  aria-label={`Add child for ${getFullName(person)}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onQuickAdd?.(person.id)
+                  }}
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-primary text-white shadow-xs transition-colors hover:bg-primary-hover"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Centered Circular Portrait Medallion straddling the crest seam */}
+        <div className="pointer-events-auto absolute top-2 left-1/2 z-10 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-surface shadow-xs ring-1 ring-border/60">
+          <Avatar person={person} size="card" circle showStatusDot previewOnClick />
+        </div>
+
+        {/* Centered Typography Body (consistent baseline across 2-line and 3-line cards) */}
         <button
           type="button"
           aria-label={ariaParts.join(', ')}
@@ -168,55 +206,38 @@ export const PersonCard = memo(function PersonCard({
             e.stopPropagation()
             onSelect?.(card)
           }}
-          className="flex h-full min-w-0 flex-1 cursor-pointer flex-col justify-center text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-start px-3 pt-[26px] pb-2.5 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          <div className="flex items-center justify-between gap-1.5">
-            <span
-              className={`truncate ${
-                zoomTier === 'compact' ? 'text-[14px] font-bold' : 'text-[13.5px] font-semibold'
-              } ${isDeceased ? 'text-text-muted' : 'text-text'}`}
-            >
-              {getFullName(person)}
-            </span>
-
-            {isLinkedDuplicate ? (
-              <Link2
-                className="h-3.5 w-3.5 shrink-0 text-primary"
-                aria-label="Linked duplicate card"
-              />
-            ) : isCenter ? (
-              <span className={`shrink-0 rounded-full bg-primary px-2 text-[9px] font-semibold uppercase tracking-wider text-white ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.45] normal-case' : 'py-0.5'}`}>
-                {t('focus')}
-              </span>
-            ) : genNumber && zoomTier !== 'compact' ? (
-              <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-text-muted">
-                G{genNumber}
-              </span>
-            ) : null}
+          <div
+            className={`w-full truncate tracking-[-0.01em] ${
+              zoomTier === 'compact' ? 'text-[14px] font-bold' : 'text-[13.5px] font-semibold'
+            } ${isDeceased ? 'text-text-muted' : 'text-text'}`}
+          >
+            {getFullName(person)}
           </div>
 
-          <div className="mt-0.5 flex items-center gap-1.5">
-            <span className="truncate font-mono text-[11.5px] text-text-muted">
+          <div className="mt-0.5 flex w-full items-center justify-center gap-1 text-[11px] text-text-muted">
+            <span className="truncate tabular-nums">
               {formatLifespan(person)}
             </span>
 
             {zoomTier !== 'compact' && locationOrRole ? (
-              <span className="truncate text-[11px] capitalize text-text-muted/90">
+              <span className="truncate capitalize text-text-muted/85">
                 · {locationOrRole}
               </span>
             ) : null}
           </div>
 
           {isLinkedDuplicate && localizedCanonical ? (
-            <div className={`mt-0.5 truncate text-[10.5px] font-medium text-accent ${isUrdu ? 'font-urdu text-xs' : ''}`}>
+            <div className={`mt-0.5 w-full truncate text-[10px] font-medium text-accent ${isUrdu ? 'font-urdu text-xs' : ''}`}>
               {localizedCanonical} ↗
             </div>
           ) : lineageKind && lineageKind !== 'biological' && zoomTier !== 'compact' ? (
-            <div className={`mt-0.5 inline-flex items-center rounded bg-warning/12 px-1.5 text-[10px] font-medium capitalize text-warning ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10.5px] leading-[1.45]' : 'py-0'}`}>
+            <div className={`mt-0.5 inline-flex items-center rounded-full bg-warning/12 px-2 text-[9.5px] font-medium capitalize text-warning ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.45]' : 'py-0'}`}>
               {translateLineageKind(language, lineageKind)}
             </div>
           ) : zoomTier === 'detailed' && detailedSubline ? (
-            <div className="mt-0.5 truncate text-[10.5px] text-text-muted/90">
+            <div className="mt-0.5 w-full truncate text-[10px] text-text-muted/80">
               {detailedSubline}
             </div>
           ) : null}
