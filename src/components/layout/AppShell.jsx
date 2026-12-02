@@ -193,7 +193,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text lg:h-screen lg:overflow-hidden">
       {/* Unified 56px Top Navigation Bar */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface px-3 lg:static lg:px-5">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 bg-surface px-3 lg:static lg:px-5">
         {/* Left: Brand + Primary Segmented Tabs */}
         <div className="flex shrink-0 items-center gap-2 lg:gap-3">
           <button
