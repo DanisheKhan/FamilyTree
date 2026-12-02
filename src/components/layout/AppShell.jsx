@@ -28,7 +28,6 @@ import { RelationGuideModal } from '../../features/tree/RelationGuideSection'
 import { RelativesDirectoryModal } from '../../features/tree/RelativesDirectoryModal'
 import { useTreeView } from '../../features/tree/treeSidebarContext'
 import { formatLifespan, getFullName, getInitials } from '../../lib/format'
-import { matchesPersonQuery } from '../../lib/relations/validation'
 import { Avatar } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'
 
@@ -144,7 +143,13 @@ export function AppShell() {
     const q = searchQuery.trim().toLowerCase()
     if (!q) return []
     return persons
-      .filter((person) => matchesPersonQuery(person, q))
+      .filter((person) => {
+        const full = getFullName(person).toLowerCase()
+        const nick = (person.nickname || '').toLowerCase()
+        const city = (person.current_city || '').toLowerCase()
+        const birthPlace = (person.birth_place || '').toLowerCase()
+        return full.includes(q) || nick.includes(q) || city.includes(q) || birthPlace.includes(q)
+      })
       .slice(0, 8)
   }, [persons, searchQuery])
 
@@ -193,7 +198,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text lg:h-screen lg:overflow-hidden">
       {/* Unified 56px Top Navigation Bar */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 bg-surface px-3 lg:static lg:px-5">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface px-3 lg:static lg:px-5">
         {/* Left: Brand + Primary Segmented Tabs */}
         <div className="flex shrink-0 items-center gap-2 lg:gap-3">
           <button

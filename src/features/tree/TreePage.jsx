@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUp, Check, ChevronDown, Expand, GitFork, Layers, RotateCcw, Users } from 'lucide-react'
+import { Check, ChevronDown, Expand, GitFork, Layers, RotateCcw } from 'lucide-react'
 import { PersonPicker } from '../../components/PersonPicker'
-import { Avatar, EmptyState } from '../../components/ui/Avatar'
-import { formatLifespan, getFullName } from '../../lib/format'
+import { EmptyState } from '../../components/ui/Avatar'
 import { useSession } from '../auth/useSession'
 import { useLanguage } from '../i18n/useLanguage'
-import {
-  AddChildModal,
-  AddParentModal,
-  AddSiblingModal,
-  SpouseUnionModal,
-} from '../links/RelationshipModals'
 import { PersonPhotoModal } from '../people/PersonPhotoModal'
 import { SidePanel } from './SidePanel'
 import { TreeCanvas } from './TreeCanvas'
@@ -90,94 +83,6 @@ function DepthSelector({ generationsCount, maxDepth, onChange }) {
   )
 }
 
-function OutsideTreePopover({ people, graph, onFocusPerson, onSelectRoot }) {
-  const [open, setOpen] = useState(false)
-  const containerRef = useRef(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const handleOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleOutside)
-    return () => document.removeEventListener('mousedown', handleOutside)
-  }, [open])
-
-  if (!people || people.length === 0) return null
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        title="Members outside the active descendants root (e.g. married-in parents or unlinked people)"
-        className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-warning/40 bg-warning/10 px-2.5 text-xs font-medium text-[#8A5A00] transition-colors hover:bg-warning/20"
-      >
-        <Users className="h-3.5 w-3.5" />
-        <span className="whitespace-nowrap">Outside Tree ({people.length})</span>
-        <ChevronDown className="h-3 w-3 opacity-80" />
-      </button>
-
-      {open ? (
-        <div className="absolute top-full left-0 z-40 mt-1.5 w-72 overflow-hidden rounded-2xl border border-border bg-surface shadow-xl">
-          <div className="border-b border-border bg-surface-muted/50 px-3.5 py-2 text-[11px] text-text-muted">
-            Not under the active root (married-in parents or unlinked members):
-          </div>
-          <div className="max-h-64 divide-y divide-border overflow-y-auto">
-            {people.map((p) => {
-              const hasParents = (graph.parentsOf.get(p.id) || []).length > 0
-              const hasChildren = (graph.childrenOf.get(p.id) || []).length > 0
-              return (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-surface-muted/50"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Avatar person={p} size="xs" showStatusDot />
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-text">{getFullName(p)}</div>
-                      <div className="truncate font-mono text-[10.5px] text-text-muted">
-                        {formatLifespan(p)}
-                        {!hasParents && !hasChildren ? ' · Unlinked' : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {hasChildren ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectRoot(p.id)
-                          setOpen(false)
-                        }}
-                        className="cursor-pointer rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text hover:border-primary/40 hover:text-primary"
-                      >
-                        Root
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFocusPerson(p.id)
-                        setOpen(false)
-                      }}
-                      className="cursor-pointer rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary hover:text-white"
-                    >
-                      Focus
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 export function TreePage() {
   const navigate = useNavigate()
   const { canEdit } = useSession()
@@ -195,7 +100,6 @@ export function TreePage() {
     highlightedPersonId,
     lineageTrace,
     layout,
-    outsideTreePeople,
     generationByPersonId,
     generationsCount,
     collapsedIds,
@@ -247,15 +151,18 @@ export function TreePage() {
     viewMode === 'descendants' &&
     (activeRootId !== defaultRootId || collapsedIds.size > 0 || maxDepth !== null)
 
-  const rootParents =
-    viewMode === 'descendants' && activeRootId ? graph.parentsOf.get(activeRootId) || [] : []
-  const primaryRootParent =
-    rootParents.find((p) => p.person?.gender === 'male') || rootParents[0] || null
-
   const modalTargetPerson = relModal?.personId ? graph.personById.get(relModal.personId) : selectedPerson
 
-  const openQuickRelModal = (relationType, personId) => {
-    setRelModal({ type: relationType, personId })
+  const openQuickLinkPage = (relationType, personId) => {
+    const params = new URLSearchParams({
+      relation: relationType,
+      relativeId: personId,
+      from: 'tree',
+    })
+    if (viewMode === 'focus' && activeFocusId) {
+      params.set('focus', activeFocusId)
+    }
+    navigate(`/people/new?${params.toString()}`)
   }
 
   return (
@@ -319,34 +226,11 @@ export function TreePage() {
               />
             </div>
 
-            {viewMode === 'descendants' && primaryRootParent ? (
-              <button
-                type="button"
-                onClick={() => setRootPersonId(primaryRootParent.parentId)}
-                title={`Go up to parent: ${getFullName(primaryRootParent.person)}`}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-primary/40 hover:text-primary"
-              >
-                <ArrowUp className="h-3.5 w-3.5 text-primary" />
-                <span className="hidden md:inline whitespace-nowrap">
-                  {primaryRootParent.person.first_name}
-                </span>
-              </button>
-            ) : null}
-
             {viewMode === 'descendants' && generationsCount > 2 ? (
               <DepthSelector
                 generationsCount={generationsCount}
                 maxDepth={maxDepth}
                 onChange={setMaxDepth}
-              />
-            ) : null}
-
-            {viewMode === 'descendants' && outsideTreePeople?.length > 0 ? (
-              <OutsideTreePopover
-                people={outsideTreePeople}
-                graph={graph}
-                onFocusPerson={(pid) => switchToFocus(pid)}
-                onSelectRoot={(pid) => setRootPersonId(pid)}
               />
             ) : null}
 
@@ -411,7 +295,7 @@ export function TreePage() {
             onFocusPerson={(pid) => switchToFocus(pid)}
             onOpenProfile={(pid) => navigate(`/people/${pid}`)}
             onOpenPhoto={(pid) => setRelModal({ type: 'photo', personId: pid })}
-            onQuickAdd={(pid) => openQuickRelModal('child', pid)}
+            onQuickAdd={(pid) => openQuickLinkPage('child', pid)}
             onToggleCollapseHost={toggleCollapseHost}
             onClearSelection={() => {
               if (activeSelectedId) selectPerson('')
@@ -438,7 +322,7 @@ export function TreePage() {
                 onBackToDescendants={switchToDescendants}
                 onCompareRelation={(pid) => openRelationFinder(pid)}
                 onOpenRelatives={(pid) => openRelativesDirectory(pid)}
-                onOpenRelModal={(type) => openQuickRelModal(type, selectedPerson.id)}
+                onOpenRelModal={(type) => openQuickLinkPage(type, selectedPerson.id)}
                 onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
               />
             </div>
@@ -446,53 +330,14 @@ export function TreePage() {
         </div>
       )}
 
-      {/* Portrait Photo & Quick-Link Modals */}
+      {/* Portrait Photo Modal */}
       {modalTargetPerson ? (
-        <>
-          <PersonPhotoModal
-            key={`photo-${modalTargetPerson.id}`}
-            open={relModal?.type === 'photo'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-          />
-          <AddParentModal
-            key={`add-parent-${modalTargetPerson.id}`}
-            open={relModal?.type === 'parent'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-            origin="tree"
-          />
-          <SpouseUnionModal
-            key={`add-spouse-${modalTargetPerson.id}`}
-            open={relModal?.type === 'spouse'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-            origin="tree"
-          />
-          <AddChildModal
-            key={`add-child-${modalTargetPerson.id}`}
-            open={relModal?.type === 'child'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-            origin="tree"
-          />
-          <AddSiblingModal
-            key={`add-sibling-${modalTargetPerson.id}`}
-            open={relModal?.type === 'sibling'}
-            onClose={() => setRelModal(null)}
-            person={modalTargetPerson}
-            persons={persons}
-            graph={graph}
-            origin="tree"
-            onSwitchToAddParent={() => setRelModal({ type: 'parent', personId: modalTargetPerson.id })}
-          />
-        </>
+        <PersonPhotoModal
+          key={`photo-${modalTargetPerson.id}`}
+          open={relModal?.type === 'photo'}
+          onClose={() => setRelModal(null)}
+          person={modalTargetPerson}
+        />
       ) : null}
     </div>
   )

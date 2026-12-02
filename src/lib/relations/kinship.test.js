@@ -145,32 +145,4 @@ describe('kinship & graph rules', () => {
     const adoptedPath = findRelationshipPath(graph, 'farhan', 'tariq')
     expect(adoptedPath?.steps.length).toBeGreaterThan(0)
   })
-
-  it('normalizes generation depths when root is in a middle generation and reaches married-in parents', () => {
-    const gensFromFarhan = computeGenerationDepths(graph, 'farhan')
-    expect(gensFromFarhan.get('abdul')).toBe(1)
-    expect(gensFromFarhan.get('kareem')).toBe(1)
-    expect(gensFromFarhan.get('yusuf')).toBe(2)
-    expect(gensFromFarhan.get('noor')).toBe(2)
-    expect(gensFromFarhan.get('farhan')).toBe(3)
-    expect(gensFromFarhan.get('zoya')).toBe(4)
-  })
-
-  it('tags adopted relatives without mislabeling them as full blood siblings or first cousins', () => {
-    const ayeshaRels = computePersonRelatives(graph, 'ayesha')
-    const tariqSib = ayeshaRels.siblings.find((s) => s.person.id === 'tariq')
-    expect(tariqSib?.siblingType).toBe('Adopted')
-    expect(tariqSib?.isBiological).toBe(false)
-
-    const farhanRels = computePersonRelatives(graph, 'farhan')
-    const tariqCousin = farhanRels.cousins.find((c) => c.person.id === 'tariq')
-    expect(tariqCousin?.isBlood).toBe(false)
-    expect(tariqCousin?.label).toBe('Adopted cousin')
-  })
-
-  it('supports directional blood labels and great-great-aunt prefixes', () => {
-    expect(getBloodRelationLabel(graph, 'farhan', 'abdul', { directional: true })).toBe('Grandfather')
-    expect(getBloodRelationLabel(graph, 'abdul', 'zoya', { directional: true })).toBe('Great-Granddaughter')
-    expect(getBloodRelationLabel(graph, 'zubeida', 'zoya')).toBe('Great-Aunt / Niece')
-  })
 })

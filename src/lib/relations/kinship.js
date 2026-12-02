@@ -92,11 +92,9 @@ function groupAncestorCouples(graph, items) {
 /**
  * Returns the closest blood relationship label between personAId and personBId,
  * e.g. "First cousins", "Double first cousins", "Second cousins", "Half siblings".
- * When `options.directional` is true, direct ancestor/descendant labels describe
- * personBId relative to personAId (e.g. "Father", "Son").
  * Returns null if no shared biological ancestor exists.
  */
-export function getBloodRelationLabel(graph, personAId, personBId, options = {}) {
+export function getBloodRelationLabel(graph, personAId, personBId) {
   if (!personAId || !personBId || personAId === personBId) return null
 
   const ancA = getBiologicalAncestors(graph, personAId)
@@ -106,37 +104,24 @@ export function getBloodRelationLabel(graph, personAId, personBId, options = {})
   for (const [ancestorId, infoA] of ancA.entries()) {
     const infoB = ancB.get(ancestorId)
     if (!infoB) continue
-    for (const da of infoA.distances) {
-      for (const db of infoB.distances) {
-        common.push({
-          ancestorId,
-          da,
-          db,
-          branchesA: infoA.branches,
-          branchesB: infoB.branches,
-        })
-      }
-    }
+    common.push({
+      ancestorId,
+      da: infoA.minDist,
+      db: infoB.minDist,
+      branchesA: infoA.branches,
+      branchesB: infoB.branches,
+    })
   }
 
   if (common.length === 0) return null
 
-  const ancestorCache = new Map()
-  const getAncestorsCached = (id) => {
-    if (!ancestorCache.has(id)) {
-      ancestorCache.set(id, getBiologicalAncestors(graph, id))
-    }
-    return ancestorCache.get(id)
-  }
-
   // Remove redundant higher ancestors that sit strictly above an already-matched closer common ancestor
   const minimalCommon = common.filter((candidate) => {
     return !common.some((other) => {
-      if (other.ancestorId === candidate.ancestorId) {
-        return other.da <= candidate.da && other.db <= candidate.db && (other.da < candidate.da || other.db < candidate.db)
-      }
+      if (other.ancestorId === candidate.ancestorId) return false
       if (other.da >= candidate.da || other.db >= candidate.db) return false
-      return getAncestorsCached(other.ancestorId).has(candidate.ancestorId)
+      const otherAncestors = getBiologicalAncestors(graph, other.ancestorId)
+      return otherAncestors.has(candidate.ancestorId)
     })
   })
 
@@ -161,18 +146,6 @@ export function getBloodRelationLabel(graph, personAId, personBId, options = {})
   // Direct ancestor / descendant
   if (da === 0 || db === 0) {
     const depth = Math.max(da, db)
-    if (options.directional) {
-      const target = graph.personById.get(personBId)
-      const isFemale = target?.gender === 'female'
-      if (da > 0) {
-        if (depth === 1) return isFemale ? 'Mother' : 'Father'
-        if (depth === 2) return isFemale ? 'Grandmother' : 'Grandfather'
-        return `${'Great-'.repeat(depth - 2)}${isFemale ? 'Grandmother' : 'Grandfather'}`
-      }
-      if (depth === 1) return isFemale ? 'Daughter' : 'Son'
-      if (depth === 2) return isFemale ? 'Granddaughter' : 'Grandson'
-      return `${'Great-'.repeat(depth - 2)}${isFemale ? 'Granddaughter' : 'Grandson'}`
-    }
     if (depth === 1) return 'Parent / Child'
     if (depth === 2) return 'Grandparent / Grandchild'
     return `${'Great-'.repeat(depth - 2)}Grandparent / Grandchild`
@@ -180,13 +153,7 @@ export function getBloodRelationLabel(graph, personAId, personBId, options = {})
 
   // Siblings
   if (da === 1 && db === 1) {
-    if (sameShape.length >= 2) return 'Full siblings'
-    const bioParentsA = (graph.parentsOf.get(personAId) || []).filter((p) => p.kind === 'biological')
-    const bioParentsB = (graph.parentsOf.get(personBId) || []).filter((p) => p.kind === 'biological')
-    if (bioParentsA.length === 1 && bioParentsB.length === 1) {
-      return 'Siblings'
-    }
-    return 'Half siblings'
+    return sameShape.length >= 2 ? 'Full siblings' : 'Half siblings'
   }
 
   // Aunt/Uncle <-> Niece/Nephew
@@ -196,7 +163,7 @@ export function getBloodRelationLabel(graph, personAId, personBId, options = {})
     const older = graph.personById.get(olderId)
     const younger = graph.personById.get(youngerId)
     const gap = Math.abs(da - db)
-    const prefix = gap > 1 ? 'Great-'.repeat(gap - 1) : ''
+    const prefix = gap > 1 ? 'Great-' : ''
     const olderTerm = older?.gender === 'female' ? `${prefix}Aunt` : `${prefix}Uncle`
     const youngerTerm = younger?.gender === 'female' ? 'Niece' : 'Nephew'
     return `${olderTerm} / ${youngerTerm}`
@@ -213,21 +180,8 @@ export function getBloodRelationLabel(graph, personAId, personBId, options = {})
     return `Double ${degreeName.toLowerCase()} cousins`
   }
 
-  if (couples.length === 1 && couples[0].members.length === 1) {
-    const soleAncestorId = couples[0].members[0].ancestorId
-    const ancestorUnions = graph.unionsOf.get(soleAncestorId) || []
-    const ancestorChildren = graph.childrenOf.get(soleAncestorId) || []
-    const distinctCoParents = new Set()
-    for (const c of ancestorChildren) {
-      for (const cp of graph.parentsOf.get(c.childId) || []) {
-        if (cp.parentId !== soleAncestorId && cp.kind === 'biological') {
-          distinctCoParents.add(cp.parentId)
-        }
-      }
-    }
-    if (ancestorUnions.length > 1 || distinctCoParents.size > 1) {
-      return `Half ${degreeName.toLowerCase()} cousins${removedPhrase(removed)}`
-    }
+  if (couples.length === 1 && couples[0].members.length === 1 && degree === 1 && removed === 0) {
+    return 'Half first cousins'
   }
 
   return `${degreeName} cousins${removedPhrase(removed)}`
@@ -308,36 +262,22 @@ export function computePersonRelatives(graph, personId) {
     })
   }
 
-  // Siblings (full vs half vs adopted/step derived from shared parents and link kinds)
+  // Siblings (full vs half derived from shared parents)
   const siblingMap = new Map()
   for (const p of parents) {
     for (const c of graph.childrenOf.get(p.parentId) || []) {
       if (c.childId === personId) continue
       if (!siblingMap.has(c.childId)) {
-        siblingMap.set(c.childId, {
-          person: c.person,
-          sharedParentCount: 0,
-          sharedBioCount: 0,
-          nonBioKinds: new Set(),
-        })
+        siblingMap.set(c.childId, { person: c.person, sharedParentCount: 0 })
       }
-      const entry = siblingMap.get(c.childId)
-      entry.sharedParentCount += 1
-      if (p.kind === 'biological' && c.kind === 'biological') {
-        entry.sharedBioCount += 1
-      } else {
-        entry.nonBioKinds.add(p.kind !== 'biological' ? p.kind : c.kind)
-      }
+      siblingMap.get(c.childId).sharedParentCount += 1
     }
   }
 
   const siblings = [...siblingMap.values()].map((item) => {
     const sibParents = graph.parentsOf.get(item.person.id) || []
     let siblingType = 'Full'
-    if (item.sharedBioCount === 0 && item.nonBioKinds.size > 0) {
-      const firstKind = [...item.nonBioKinds][0]
-      siblingType = firstKind === 'adopted' ? 'Adopted' : firstKind === 'step' ? 'Step' : 'Foster'
-    } else if (item.sharedParentCount === 1 && (parents.length > 1 || sibParents.length > 1)) {
+    if (item.sharedParentCount === 1 && (parents.length > 1 || sibParents.length > 1)) {
       siblingType = 'Half'
     } else if (item.sharedParentCount === 1 && parents.length === 1 && sibParents.length === 1) {
       siblingType = 'Sibling'
@@ -345,7 +285,6 @@ export function computePersonRelatives(graph, personId) {
     return {
       person: item.person,
       siblingType,
-      isBiological: item.sharedBioCount > 0,
     }
   })
 
@@ -379,11 +318,9 @@ export function computePersonRelatives(graph, personId) {
       for (const uncleAunt of graph.childrenOf.get(gp.parentId) || []) {
         if (uncleAunt.childId === p.parentId || parentIdSet.has(uncleAunt.childId)) continue
         if (!uncleAuntMap.has(uncleAunt.childId)) {
-          const isBio = p.kind === 'biological' && gp.kind === 'biological' && uncleAunt.kind === 'biological'
           uncleAuntMap.set(uncleAunt.childId, {
             person: uncleAunt.person,
             side: p.person.gender === 'male' ? 'Paternal' : 'Maternal',
-            isBiological: isBio,
           })
         }
       }
@@ -398,17 +335,9 @@ export function computePersonRelatives(graph, personId) {
     for (const child of graph.childrenOf.get(ua.person.id) || []) {
       if (child.childId === personId || siblingIds.has(child.childId)) continue
       if (!cousinMap.has(child.childId)) {
-        const bloodLabel = getBloodRelationLabel(graph, personId, child.childId)
-        const nonBioLabel =
-          child.kind === 'adopted' || !ua.isBiological
-            ? 'Adopted cousin'
-            : child.kind === 'step'
-              ? 'Step-cousin'
-              : 'Cousin'
         cousinMap.set(child.childId, {
           person: child.person,
-          label: bloodLabel || nonBioLabel,
-          isBlood: Boolean(bloodLabel),
+          label: getBloodRelationLabel(graph, personId, child.childId) || 'First cousins',
         })
       }
     }
@@ -436,65 +365,32 @@ export function computePersonRelatives(graph, personId) {
 }
 
 /**
- * Computes 1-indexed generation numbers relative to rootId.
- * Floods parent/child edges before spouse edges so cross-generation marriages
- * do not distort ancestral depths, allows upward traversal above rootId, and
- * normalizes the connected component so the oldest generation is G1.
+ * Computes 1-indexed generation numbers relative to rootId (propagating to spouses).
  */
 export function computeGenerationDepths(graph, rootId) {
   const generations = new Map()
   if (!rootId || !graph.personById.has(rootId)) return generations
 
-  generations.set(rootId, 1)
-  let bloodFrontier = [rootId]
-  const componentIds = [rootId]
+  const queue = [{ id: rootId, gen: 1 }]
+  while (queue.length > 0) {
+    const { id, gen } = queue.shift()
+    if (generations.has(id)) continue
+    generations.set(id, gen)
 
-  while (bloodFrontier.length > 0) {
-    while (bloodFrontier.length > 0) {
-      const id = bloodFrontier.shift()
-      const gen = generations.get(id)
-
-      for (const child of graph.childrenOf.get(id) || []) {
-        if (!generations.has(child.childId)) {
-          generations.set(child.childId, gen + 1)
-          bloodFrontier.push(child.childId)
-          componentIds.push(child.childId)
-        }
-      }
-      for (const parent of graph.parentsOf.get(id) || []) {
-        if (!generations.has(parent.parentId)) {
-          generations.set(parent.parentId, gen - 1)
-          bloodFrontier.push(parent.parentId)
-          componentIds.push(parent.parentId)
-        }
+    for (const sp of graph.spousesOf.get(id) || []) {
+      if (!generations.has(sp.spouseId)) {
+        queue.push({ id: sp.spouseId, gen })
       }
     }
-
-    // Expand one spouse layer across all currently placed members, then resume blood flood
-    const nextFrontier = []
-    for (const id of componentIds) {
-      const gen = generations.get(id)
-      for (const sp of graph.spousesOf.get(id) || []) {
-        if (!generations.has(sp.spouseId)) {
-          generations.set(sp.spouseId, gen)
-          nextFrontier.push(sp.spouseId)
-        }
+    for (const child of graph.childrenOf.get(id) || []) {
+      if (!generations.has(child.childId)) {
+        queue.push({ id: child.childId, gen: gen + 1 })
       }
     }
-    for (const spId of nextFrontier) {
-      componentIds.push(spId)
-    }
-    bloodFrontier = nextFrontier
-  }
-
-  let minGen = Infinity
-  for (const gen of generations.values()) {
-    if (gen < minGen) minGen = gen
-  }
-  if (Number.isFinite(minGen) && minGen !== 1) {
-    const shift = 1 - minGen
-    for (const [id, gen] of generations.entries()) {
-      generations.set(id, gen + shift)
+    for (const parent of graph.parentsOf.get(id) || []) {
+      if (!generations.has(parent.parentId) && gen > 1) {
+        queue.push({ id: parent.parentId, gen: gen - 1 })
+      }
     }
   }
 

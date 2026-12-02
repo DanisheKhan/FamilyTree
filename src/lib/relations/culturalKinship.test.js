@@ -102,39 +102,4 @@ describe('culturalKinship', () => {
     expect(list.some((r) => r.person.id === 'ismail' && r.relation.hi === 'चाचा')).toBe(true)
     expect(list.some((r) => r.person.id === 'noor' && r.relation.ur === 'چچی')).toBe(true)
   })
-
-  it('classifies co-siblings-in-law (S>P>C>S) and cousin/niece spouses (7+ hops)', () => {
-    const extPeople = [
-      ...people,
-      { id: 'kareem', first_name: 'Kareem', last_name: 'Malik', gender: 'male', birth_date: '1932-01-01', is_living: false },
-      { id: 'imran', first_name: 'Imran', last_name: 'Malik', gender: 'male', birth_date: '1957-01-01', is_living: true },
-      { id: 'sadia', first_name: 'Sadia', last_name: 'Malik', gender: 'female', birth_date: '1961-01-01', is_living: true },
-      { id: 'bilal', first_name: 'Bilal', last_name: 'Khan', gender: 'male', birth_date: '1981-01-01', is_living: true },
-      { id: 'mahira', first_name: 'Mahira', last_name: 'Ali', gender: 'female', birth_date: '1984-01-01', is_living: true },
-    ]
-    const extUnions = [
-      ...unions,
-      { id: 'u_imran', partner1_id: 'imran', partner2_id: 'sadia', status: 'married' },
-      { id: 'u5', partner1_id: 'bilal', partner2_id: 'mahira', status: 'married' },
-    ]
-    const extLinks = [
-      ...links,
-      { child_id: 'noor', parent_id: 'kareem', kind: 'biological' },
-      { child_id: 'imran', parent_id: 'kareem', kind: 'biological' },
-      { child_id: 'bilal', parent_id: 'ismail', kind: 'biological' },
-      { child_id: 'bilal', parent_id: 'noor', kind: 'biological' },
-    ]
-    const extGraph = buildFamilyGraph(extPeople, extUnions, extLinks)
-
-    // Ismail's non-cousin wife Noor has brother Imran whose wife is Sadia -> Wife's Brother's Wife (Salhaj)
-    expect(getCulturalRelation(extGraph, 'ismail', 'sadia')).toMatchObject({
-      key: 'salhaj',
-      hi: 'सलहज',
-      ur: 'سلہج',
-    })
-    // Hira's cousin Bilal's wife Mahira -> Cousin's Wife
-    expect(getCulturalRelation(extGraph, 'hira', 'mahira')).toMatchObject({
-      key: 'cousin_bhabhi',
-    })
-  })
 })

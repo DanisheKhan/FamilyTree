@@ -109,18 +109,6 @@ function LinkKindBadge({ x, y, kind }) {
 
 function UnionMarker({ x, y, status, isActive }) {
   const strokeColor = isActive ? 'var(--tree-line-active)' : 'var(--primary)'
-  if (status === 'unlinked') {
-    return (
-      <circle
-        cx={x}
-        cy={y}
-        r={3.5}
-        fill="var(--surface)"
-        stroke={isActive ? 'var(--tree-line-active)' : 'var(--tree-line)'}
-        strokeWidth={1.6}
-      />
-    )
-  }
   if (status === 'divorced' || status === 'separated') {
     return (
       <g>
@@ -1003,7 +991,6 @@ export function TreeCanvas({
                     )
                   })}
                   {layout.unionLines.map((u) => {
-                    const isUnlinked = u.status === 'unlinked'
                     const isDashed = u.status === 'divorced' || u.status === 'separated'
                     const active = isEdgeHighlighted(u.partner1Id, u.partner2Id, u.key)
                     const dimmed = lineageTrace?.active && !active
@@ -1022,15 +1009,9 @@ export function TreeCanvas({
                           y1={u.y}
                           x2={u.x2}
                           y2={u.y}
-                          stroke={
-                            active
-                              ? 'var(--tree-line-active)'
-                              : isUnlinked
-                                ? 'var(--tree-line)'
-                                : 'var(--tree-line-strong)'
-                          }
-                          strokeWidth={active ? 2.8 : isUnlinked ? 1.5 : 2.1}
-                          strokeDasharray={isUnlinked ? '3 4' : isDashed ? '6 4' : undefined}
+                          stroke={active ? 'var(--tree-line-active)' : 'var(--tree-line-strong)'}
+                          strokeWidth={active ? 2.8 : 2.1}
+                          strokeDasharray={isDashed ? '6 4' : undefined}
                           strokeLinecap="round"
                         />
                         <UnionMarker x={u.dotX} y={u.y} status={u.status} isActive={active} />
