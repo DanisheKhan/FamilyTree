@@ -256,8 +256,19 @@ describe('Khan Family Tree role access and redesigned screens', () => {
       'src',
       'https://example.com/abdul.jpg',
     )
+    expect(within(dialog).queryByRole('button', { name: 'Replace photo of Abdul Khan' })).not.toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close photo viewer' }))
     expect(screen.queryByRole('dialog', { name: 'Photo of Abdul Khan' })).not.toBeInTheDocument()
+  })
+
+  it('allows editors to launch photo replacement directly from the portrait lightbox', () => {
+    renderAt('/', 'editor')
+    const editorPhotoBtn = screen.getByRole('button', { name: 'View photo of Abdul Khan' })
+    fireEvent.click(editorPhotoBtn)
+    const editorDialog = screen.getByRole('dialog', { name: 'Photo of Abdul Khan' })
+    const replaceBtn = within(editorDialog).getByRole('button', { name: 'Replace photo of Abdul Khan' })
+    fireEvent.click(replaceBtn)
+    expect(screen.getByText('Portrait for Abdul Khan')).toBeInTheDocument()
   })
 
   it('opens Relatives & Relations directory and switches to Urdu with font-urdu Jami Nuri styling', () => {
@@ -360,6 +371,28 @@ describe('Khan Family Tree role access and redesigned screens', () => {
 
     // Focus view centers on Farhan Khan (not the root Abdul Khan)
     expect(screen.getByText('Focus:')).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })).toBeInTheDocument()
+  })
+
+  it('opens Edit Bio form inside the side panel without leaving the tree', () => {
+    renderAt('/', 'editor')
+
+    const farhanCardBtn = screen
+      .getAllByText('Farhan Khan')
+      .map((el) => el.closest('button'))
+      .find(Boolean)
+    fireEvent.click(farhanCardBtn)
+
+    const drawer = screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Edit Bio' }))
+
+    expect(screen.getByText('The Khan Family Tree')).toBeInTheDocument()
+    const editPanel = screen.getByRole('complementary', { name: 'Edit Farhan Khan' })
+    expect(within(editPanel).getByRole('heading', { name: 'Farhan Khan' })).toBeInTheDocument()
+    expect(within(editPanel).getByLabelText(/First name/)).toHaveValue('Farhan')
+    expect(within(editPanel).getByRole('button', { name: 'Save Changes' })).toBeInTheDocument()
+
+    fireEvent.click(within(editPanel).getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })).toBeInTheDocument()
   })
 })

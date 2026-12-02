@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, X } from 'lucide-react'
+import { ExternalLink, ImagePlus, X } from 'lucide-react'
+import { useSession } from '../../features/auth/useSession'
 import { useLanguage } from '../../features/i18n/useLanguage'
+import { PersonPhotoModal } from '../../features/people/PersonPhotoModal'
 import { formatLifespan, getFullName } from '../../lib/format'
 import { getPersonPhotoUrl } from '../../lib/storage'
 import { PhotoLightboxContext } from './photoLightboxContext'
 
 export function PhotoLightboxProvider({ children }) {
   const [targetPerson, setTargetPerson] = useState(null)
+  const [replacePerson, setReplacePerson] = useState(null)
+  const { canEdit } = useSession()
   const { isUrdu, t } = useLanguage()
 
   const openPhoto = useCallback((person) => {
@@ -17,6 +21,13 @@ export function PhotoLightboxProvider({ children }) {
   const closePhoto = useCallback(() => {
     setTargetPerson(null)
   }, [])
+
+  const handleOpenReplace = useCallback(() => {
+    if (!targetPerson) return
+    const nextPerson = targetPerson
+    setTargetPerson(null)
+    setReplacePerson(nextPerson)
+  }, [targetPerson])
 
   const photoUrl = targetPerson ? getPersonPhotoUrl(targetPerson.photo_path) : null
 
@@ -80,6 +91,20 @@ export function PhotoLightboxProvider({ children }) {
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                {canEdit ? (
+                  <button
+                    type="button"
+                    onClick={handleOpenReplace}
+                    title={t('replacePhoto')}
+                    aria-label={`Replace photo of ${getFullName(targetPerson)}`}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-white transition-colors hover:bg-primary-hover"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}>
+                      {t('replacePhoto')}
+                    </span>
+                  </button>
+                ) : null}
                 <a
                   href={photoUrl}
                   target="_blank"
@@ -114,6 +139,15 @@ export function PhotoLightboxProvider({ children }) {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {replacePerson ? (
+        <PersonPhotoModal
+          key={`lightbox-replace-${replacePerson.id}`}
+          open={Boolean(replacePerson)}
+          onClose={() => setReplacePerson(null)}
+          person={replacePerson}
+        />
       ) : null}
     </PhotoLightboxContext.Provider>
   )

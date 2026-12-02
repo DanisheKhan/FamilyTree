@@ -124,11 +124,14 @@ export function TreePage() {
 
   const [relModal, setRelModal] = useState(null)
   const [quickLinkState, setQuickLinkState] = useState(null)
+  const [editingPersonId, setEditingPersonId] = useState('')
 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && !relModal) {
-        if (quickLinkState) {
+        if (editingPersonId) {
+          setEditingPersonId('')
+        } else if (quickLinkState) {
           setQuickLinkState(null)
         } else if (activeSelectedId) {
           selectPerson('')
@@ -137,11 +140,18 @@ export function TreePage() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [relModal, quickLinkState, activeSelectedId, selectPerson])
+  }, [relModal, editingPersonId, quickLinkState, activeSelectedId, selectPerson])
 
   const openQuickLinkPanel = useCallback((relationType, personId) => {
     if (!personId) return
+    setEditingPersonId('')
     setQuickLinkState({ personId, relation: relationType })
+  }, [])
+
+  const openEditPanel = useCallback((personId) => {
+    if (!personId) return
+    setQuickLinkState(null)
+    setEditingPersonId(personId)
   }, [])
 
   const handleFocusPerson = useCallback((pid) => switchToFocus(pid), [switchToFocus])
@@ -149,11 +159,13 @@ export function TreePage() {
   const handleOpenPhoto = useCallback((pid) => setRelModal({ type: 'photo', personId: pid }), [])
   const handleQuickAdd = useCallback((pid) => openQuickLinkPanel('child', pid), [openQuickLinkPanel])
   const handleClearSelection = useCallback(() => {
+    setEditingPersonId('')
     setQuickLinkState(null)
     if (activeSelectedId) selectPerson('')
   }, [activeSelectedId, selectPerson])
   const handleCardSelect = useCallback(
     (card) => {
+      setEditingPersonId('')
       setQuickLinkState(null)
       handleSelectCard(card)
     },
@@ -177,9 +189,11 @@ export function TreePage() {
     (activeRootId !== defaultRootId || collapsedIds.size > 0 || maxDepth !== null)
 
   const modalTargetPerson = relModal?.personId ? graph.personById.get(relModal.personId) : selectedPerson
+  const editingPerson =
+    canEdit && editingPersonId ? graph.personById.get(editingPersonId) : null
   const quickLinkPerson =
     canEdit && quickLinkState?.personId ? graph.personById.get(quickLinkState.personId) : null
-  const hasDrawerOpen = Boolean(selectedPerson || quickLinkPerson)
+  const hasDrawerOpen = Boolean(selectedPerson || quickLinkPerson || editingPerson)
 
   return (
     <div className="relative flex flex-1 min-h-0 flex-col">
@@ -315,10 +329,36 @@ export function TreePage() {
             registerControls={registerControls}
           />
 
-          {/* Slide-over Inspector / Inline Quick-Add Drawer */}
+          {/* Slide-over Inspector / Inline Edit / Inline Quick-Add Drawer */}
           {hasDrawerOpen ? (
             <div className="fixed inset-x-0 bottom-0 z-30 h-[62vh] max-h-[540px] lg:absolute lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:max-h-none lg:w-[360px]">
-              {quickLinkPerson && quickLinkState ? (
+              {editingPerson ? (
+                <aside
+                  aria-label={`Edit ${getFullName(editingPerson)}`}
+                  className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl lg:rounded-2xl"
+                >
+                  <div className="flex justify-center pt-2 lg:hidden" aria-hidden="true">
+                    <span className="h-1 w-10 rounded-full bg-border" />
+                  </div>
+                  <PersonFormEditor
+                    key={`panel-edit:${editingPerson.id}`}
+                    embedded
+                    id={editingPerson.id}
+                    isEditing
+                    existingPerson={editingPerson}
+                    originPage="tree"
+                    originFocusId={viewMode === 'focus' ? activeFocusId : ''}
+                    persons={persons}
+                    graph={graph}
+                    onCancel={() => setEditingPersonId('')}
+                    onSaved={() => setEditingPersonId('')}
+                    onDeleted={() => {
+                      setEditingPersonId('')
+                      selectPerson('')
+                    }}
+                  />
+                </aside>
+              ) : quickLinkPerson && quickLinkState ? (
                 <aside
                   aria-label={`Add relative for ${getFullName(quickLinkPerson)}`}
                   className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl lg:rounded-2xl"
@@ -351,14 +391,19 @@ export function TreePage() {
                   graph={graph}
                   generation={generationByPersonId.get(selectedPerson.id)}
                   canEdit={canEdit}
-                  onClose={() => selectPerson('')}
+                  onClose={() => {
+                    setEditingPersonId('')
+                    selectPerson('')
+                  }}
                   onLocate={() => locatePerson(selectedPerson.id)}
                   onSelectPerson={(pid) => {
+                    setEditingPersonId('')
                     setQuickLinkState(null)
                     selectPerson(pid)
                   }}
                   onOpenRelModal={(type) => openQuickLinkPanel(type, selectedPerson.id)}
                   onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
+                  onEditPerson={openEditPanel}
                 />
               ) : null}
             </div>

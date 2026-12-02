@@ -62,6 +62,7 @@ export function SidePanel({
   onSelectPerson,
   onOpenRelModal,
   onOpenPhotoModal,
+  onEditPerson,
 }) {
   const [activeTab, setActiveTab] = useState('overview')
   const { isUrdu, language, t } = useLanguage()
@@ -468,17 +469,31 @@ export function SidePanel({
       <div className="shrink-0 border-t border-border bg-surface px-4 py-3">
         {canEdit ? (
           <div className="grid grid-cols-2 gap-2">
-            <Link to={`/people/${person.id}/edit`} className="block">
+            {onEditPerson ? (
               <Button
+                type="button"
                 className="w-full shadow-sm ring-2 ring-primary/15"
                 size="sm"
+                onClick={() => onEditPerson(person.id)}
               >
                 <Pencil className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
                   {t('editBio')}
                 </span>
               </Button>
-            </Link>
+            ) : (
+              <Link to={`/people/${person.id}/edit`} className="block">
+                <Button
+                  className="w-full shadow-sm ring-2 ring-primary/15"
+                  size="sm"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                    {t('editBio')}
+                  </span>
+                </Button>
+              </Link>
+            )}
             <Link to={`/people/${person.id}`} className="block">
               <Button variant="secondary" className="w-full" size="sm">
                 <ExternalLink className="h-3.5 w-3.5" />

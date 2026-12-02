@@ -166,22 +166,44 @@ export function useViewportCamera({
     onInteractionBegin?.()
   }, [onInteractionBegin])
 
-  const scheduleEndInteraction = useCallback((delayMs = 100) => {
-    if (interactionTimerRef.current) {
-      window.clearTimeout(interactionTimerRef.current)
+  const snapRestingStagePosition = useCallback(() => {
+    const cam = camRef.current
+    if (cam.mode !== 'idle') return
+    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1
+    const snappedX = Math.round(cam.x * dpr) / dpr
+    const snappedY = Math.round(cam.y * dpr) / dpr
+    if (snappedX !== cam.x || snappedY !== cam.y) {
+      cam.x = snappedX
+      cam.y = snappedY
+      transformStateRef.current.positionX = snappedX
+      transformStateRef.current.positionY = snappedY
+      if (stageRef.current) {
+        stageRef.current.style.transform = `translate3d(${snappedX}px, ${snappedY}px, 0) scale(${cam.scale})`
+      }
     }
-    if (delayMs <= 0) {
-      interactionTimerRef.current = null
-      isInteractingRef.current = false
-      containerRef.current?.classList.remove('tree-canvas-interacting')
-      return
-    }
-    interactionTimerRef.current = window.setTimeout(() => {
-      interactionTimerRef.current = null
-      isInteractingRef.current = false
-      containerRef.current?.classList.remove('tree-canvas-interacting')
-    }, delayMs)
   }, [])
+
+  const scheduleEndInteraction = useCallback(
+    (delayMs = 100) => {
+      if (interactionTimerRef.current) {
+        window.clearTimeout(interactionTimerRef.current)
+      }
+      if (delayMs <= 0) {
+        interactionTimerRef.current = null
+        isInteractingRef.current = false
+        snapRestingStagePosition()
+        containerRef.current?.classList.remove('tree-canvas-interacting')
+        return
+      }
+      interactionTimerRef.current = window.setTimeout(() => {
+        interactionTimerRef.current = null
+        isInteractingRef.current = false
+        snapRestingStagePosition()
+        containerRef.current?.classList.remove('tree-canvas-interacting')
+      }, delayMs)
+    },
+    [snapRestingStagePosition],
+  )
 
   const commitTransform = useCallback(
     (x, y, scale, immediateTier = false) => {
@@ -382,7 +404,8 @@ export function useViewportCamera({
       const baseY = cam.mode === 'wheel' ? cam.ty : cam.y
       const worldX = (anchorX - baseX) / (baseScale || 1)
       const worldY = (anchorY - baseY) / (baseScale || 1)
-      const nextScale = clampScale(baseScale * factor)
+      const rawNextScale = clampScale(baseScale * factor)
+      const nextScale = Math.abs(rawNextScale - 1) < 0.008 ? 1 : rawNextScale
 
       cam.mode = 'wheel'
       cam.anchorX = anchorX
@@ -505,7 +528,8 @@ export function useViewportCamera({
       const baseY = cam.mode === 'wheel' ? cam.ty : cam.y
       const worldX = (anchorX - baseX) / (baseScale || 1)
       const worldY = (anchorY - baseY) / (baseScale || 1)
-      const nextScale = clampScale(baseScale * Math.exp(-clampedDelta * sensitivity))
+      const rawNextScale = clampScale(baseScale * Math.exp(-clampedDelta * sensitivity))
+      const nextScale = Math.abs(rawNextScale - 1) < 0.008 ? 1 : rawNextScale
 
       cam.mode = 'wheel'
       cam.anchorX = anchorX

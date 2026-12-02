@@ -99,8 +99,10 @@
 .tree-stage {
   position: relative;
   transform-origin: 0 0;
+}
+
+.tree-canvas-interacting .tree-stage {
   will-change: transform;
-  backface-visibility: hidden;
 }
 
 .tree-overlay-bar {

@@ -184,6 +184,7 @@ export function PersonFormEditor({
   onSwitchRelation,
   onCancel,
   onSaved,
+  onDeleted,
 }) {
   const navigate = useNavigate()
   const { isAdmin } = useSession()
@@ -463,11 +464,12 @@ export function PersonFormEditor({
 
   // Linked relations check for safe deletion
   const linkedRelationsSummary = useMemo(() => {
-    if (!isEditing || !id) return []
+    const targetId = id || existingPerson?.id
+    if (!isEditing || !targetId) return []
     const items = []
-    const parents = graph.parentsOf.get(id) || []
-    const children = graph.childrenOf.get(id) || []
-    const spouses = graph.spousesOf.get(id) || []
+    const parents = graph.parentsOf.get(targetId) || []
+    const children = graph.childrenOf.get(targetId) || []
+    const spouses = graph.spousesOf.get(targetId) || []
 
     if (parents.length > 0) {
       items.push(`Parents (${parents.map((p) => getFullName(p.person)).join(', ')})`)
@@ -479,7 +481,7 @@ export function PersonFormEditor({
       items.push(`Children (${children.map((c) => getFullName(c.person)).join(', ')})`)
     }
     return items
-  }, [isEditing, id, graph])
+  }, [isEditing, id, existingPerson?.id, graph])
 
   function buildDbPayload(values) {
     const birthDate = normalizeDateByPrecision(values.birth_input, values.birth_precision)
@@ -600,15 +602,16 @@ export function PersonFormEditor({
   async function savePayload(payload, saveMode = 'finish') {
     try {
       if (isEditing) {
+        const targetId = id || existingPerson?.id
         let nextPhotoPath = existingPerson?.photo_path || null
         if (removeExistingPhoto) {
           nextPhotoPath = null
         }
         if (photoFile) {
-          nextPhotoPath = await uploadPersonPhoto(id, photoFile)
+          nextPhotoPath = await uploadPersonPhoto(targetId, photoFile)
         }
         const updated = await updatePerson.mutateAsync({
-          id,
+          id: targetId,
           values: { ...payload, photo_path: nextPhotoPath },
         })
         if (
@@ -619,7 +622,12 @@ export function PersonFormEditor({
           removePersonPhoto(existingPerson.photo_path).catch(() => {})
         }
         toast({ title: 'Person updated', description: getFullName(updated) })
-        navigate(`/people/${updated.id}`)
+        if (embedded && onSaved) {
+          selectReturnedPerson(updated.id)
+          onSaved(updated.id)
+        } else {
+          navigate(`/people/${updated.id}`)
+        }
       } else {
         if (isQuickLinkMode && quickRelation === 'sibling' && sharedParentIds.length === 0) {
           toast({
@@ -752,9 +760,16 @@ export function PersonFormEditor({
 
   const handleConfirmDelete = async () => {
     try {
-      await deletePerson.mutateAsync(id)
+      const targetId = id || existingPerson?.id
+      await deletePerson.mutateAsync(targetId)
       toast({ title: 'Person deleted' })
-      navigate('/people')
+      if (embedded && onDeleted) {
+        onDeleted(targetId)
+      } else if (embedded && onCancel) {
+        onCancel()
+      } else {
+        navigate('/people')
+      }
     } catch (err) {
       toast({
         tone: 'error',
@@ -791,16 +806,18 @@ export function PersonFormEditor({
           {/* Header matching SidePanel */}
           <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 pt-3 pb-3.5">
             <div className="flex min-w-0 items-center gap-3">
-              {relativePerson ? (
+              {isEditing && existingPerson ? (
+                <Avatar person={existingPerson} size="md" showStatusDot />
+              ) : relativePerson ? (
                 <Avatar person={relativePerson} size="md" showStatusDot />
               ) : null}
               <div className="min-w-0">
                 <h2 className={`truncate text-base font-semibold text-text ${isUrdu ? 'font-urdu text-lg' : ''}`}>
-                  {quickHeadingTitle}
+                  {isEditing && existingPerson ? getFullName(existingPerson) : quickHeadingTitle}
                 </h2>
-                {quickHeadingSubtitle ? (
+                {(isEditing ? t('formEditSubtitle') : quickHeadingSubtitle) ? (
                   <p className={`mt-0.5 line-clamp-2 text-xs text-text-muted ${isUrdu ? 'font-urdu text-sm' : ''}`}>
-                    {quickHeadingSubtitle}
+                    {isEditing ? t('formEditSubtitle') : quickHeadingSubtitle}
                   </p>
                 ) : null}
               </div>
@@ -809,8 +826,20 @@ export function PersonFormEditor({
               <button
                 type="button"
                 onClick={onCancel}
-                title={relativePerson ? getFullName(relativePerson) : t('backToTree')}
-                aria-label={`Back to ${relativePerson ? getFullName(relativePerson) : 'inspector'}`}
+                title={
+                  isEditing && existingPerson
+                    ? getFullName(existingPerson)
+                    : relativePerson
+                      ? getFullName(relativePerson)
+                      : t('backToTree')
+                }
+                aria-label={`Back to ${
+                  isEditing && existingPerson
+                    ? getFullName(existingPerson)
+                    : relativePerson
+                      ? getFullName(relativePerson)
+                      : 'inspector'
+                }`}
                 className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -818,7 +847,7 @@ export function PersonFormEditor({
               <button
                 type="button"
                 onClick={onCancel}
-                aria-label="Close quick add panel"
+                aria-label={isEditing ? 'Close edit panel' : 'Close quick add panel'}
                 className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
               >
                 <X className="h-4 w-4" />
@@ -826,62 +855,66 @@ export function PersonFormEditor({
             </div>
           </div>
 
-          {/* Relation Switcher matching SidePanel Quick Link bar */}
-          <div className="shrink-0 border-b border-border bg-surface-muted/35 px-4 py-2.5">
-            <div className="grid grid-cols-4 gap-1.5">
-              {QUICK_RELATIONS.map((rel) => {
-                const Icon = rel.icon
-                const active = quickRelation === rel.id
-                return (
-                  <button
-                    key={rel.id}
-                    type="button"
-                    onClick={() => switchQuickRelation(rel.id)}
-                    className={`inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 text-[11.5px] font-medium transition-colors ${
-                      active
-                        ? 'border-primary bg-primary text-white shadow-xs'
-                        : 'border-border bg-surface text-text-muted hover:border-primary/40 hover:text-text'
-                    } ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}
-                  >
-                    <Icon className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{t(rel.labelKey)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          {!isEditing && isQuickLinkMode ? (
+            <>
+              {/* Relation Switcher matching SidePanel Quick Link bar */}
+              <div className="shrink-0 border-b border-border bg-surface-muted/35 px-4 py-2.5">
+                <div className="grid grid-cols-4 gap-1.5">
+                  {QUICK_RELATIONS.map((rel) => {
+                    const Icon = rel.icon
+                    const active = quickRelation === rel.id
+                    return (
+                      <button
+                        key={rel.id}
+                        type="button"
+                        onClick={() => switchQuickRelation(rel.id)}
+                        className={`inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 text-[11.5px] font-medium transition-colors ${
+                          active
+                            ? 'border-primary bg-primary text-white shadow-xs'
+                            : 'border-border bg-surface text-text-muted hover:border-primary/40 hover:text-text'
+                        } ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}
+                      >
+                        <Icon className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{t(rel.labelKey)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
 
-          {/* Segmented Mode Tabs matching SidePanel Overview / Family tabs */}
-          <div className="shrink-0 border-b border-border px-4 py-2" dir={isUrdu ? 'rtl' : 'ltr'}>
-            <div className="grid grid-cols-2 rounded-xl border border-border bg-surface-muted/70 p-0.5">
-              <button
-                type="button"
-                onClick={() => setQuickMode('create')}
-                className={`h-7 cursor-pointer truncate rounded-lg px-2 text-xs font-medium transition-colors ${
-                  isUrdu ? 'font-urdu text-sm leading-none' : ''
-                } ${
-                  quickMode === 'create'
-                    ? 'bg-surface font-semibold text-text shadow-xs'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                {t('quickAddModeCreate')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setQuickMode('link')}
-                className={`h-7 cursor-pointer truncate rounded-lg px-2 text-xs font-medium transition-colors ${
-                  isUrdu ? 'font-urdu text-sm leading-none' : ''
-                } ${
-                  quickMode === 'link'
-                    ? 'bg-surface font-semibold text-text shadow-xs'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                {t('quickAddModeLink')}
-              </button>
-            </div>
-          </div>
+              {/* Segmented Mode Tabs matching SidePanel Overview / Family tabs */}
+              <div className="shrink-0 border-b border-border px-4 py-2" dir={isUrdu ? 'rtl' : 'ltr'}>
+                <div className="grid grid-cols-2 rounded-xl border border-border bg-surface-muted/70 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setQuickMode('create')}
+                    className={`h-7 cursor-pointer truncate rounded-lg px-2 text-xs font-medium transition-colors ${
+                      isUrdu ? 'font-urdu text-sm leading-none' : ''
+                    } ${
+                      quickMode === 'create'
+                        ? 'bg-surface font-semibold text-text shadow-xs'
+                        : 'text-text-muted hover:text-text'
+                    }`}
+                  >
+                    {t('quickAddModeCreate')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickMode('link')}
+                    className={`h-7 cursor-pointer truncate rounded-lg px-2 text-xs font-medium transition-colors ${
+                      isUrdu ? 'font-urdu text-sm leading-none' : ''
+                    } ${
+                      quickMode === 'link'
+                        ? 'bg-surface font-semibold text-text shadow-xs'
+                        : 'text-text-muted hover:text-text'
+                    }`}
+                  >
+                    {t('quickAddModeLink')}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
         </>
       ) : (
         <PageHeader
@@ -2201,7 +2234,43 @@ export function PersonFormEditor({
       {/* Pinned Panel Footer matching SidePanel */}
       {embedded ? (
         <div className="shrink-0 space-y-2 border-t border-border bg-surface px-4 py-3">
-          {quickMode === 'link' ? (
+          {isEditing ? (
+            <>
+              <Button
+                type="submit"
+                form="embedded-quick-form"
+                size="sm"
+                className="w-full"
+                disabled={isSubmitting}
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                  {isSubmitting ? t('saving') : t('saveChanges')}
+                </span>
+              </Button>
+              <div className={isAdmin ? 'grid grid-cols-2 gap-2' : ''}>
+                <Button variant="secondary" type="button" size="sm" className="w-full" onClick={onCancel}>
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                    {t('cancel')}
+                  </span>
+                </Button>
+                {isAdmin ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => setDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
+                      {t('deletePerson')}
+                    </span>
+                  </Button>
+                ) : null}
+              </div>
+            </>
+          ) : quickMode === 'link' ? (
             <>
               <Button
                 type="button"
