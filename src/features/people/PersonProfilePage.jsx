@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -19,6 +19,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { CulturalRelationBadge } from '../../components/ui/CulturalRelationBadge'
+import { Select } from '../../components/ui/FormFields'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
 import {
@@ -27,7 +28,7 @@ import {
   getFullName,
   getPersonAgeLabel,
 } from '../../lib/format'
-import { listPersonRelativesWithRelations } from '../../lib/relations/culturalKinship'
+import { getCulturalRelation, listPersonRelativesWithRelations } from '../../lib/relations/culturalKinship'
 import { computePersonRelatives } from '../../lib/relations/kinship'
 import { useSession } from '../auth/useSession'
 import {
@@ -38,7 +39,12 @@ import {
   translateUnionStatus,
 } from '../i18n/translations'
 import { useLanguage } from '../i18n/useLanguage'
-import { SpouseUnionModal } from '../links/RelationshipModals'
+import {
+  AddChildModal,
+  AddParentModal,
+  AddSiblingModal,
+  SpouseUnionModal,
+} from '../links/RelationshipModals'
 import { useLinkMutations } from '../links/useLinkMutations'
 import { useTreeView } from '../tree/treeSidebarContext'
 import { useUnionMutations } from '../unions/useUnionMutations'
@@ -76,12 +82,11 @@ function RelativeSection({ title, children }) {
 
 export function PersonProfilePage() {
   const { id } = useParams()
-  const navigate = useNavigate()
-  const { canEdit, isAdmin } = useSession()
+  const { canEdit, isAdmin, profile } = useSession()
   const { persons, graph, isLoading } = useFamilyData()
   const { generationByPersonId, openRelationFinder, openRelativesDirectory } = useTreeView()
   const { isUrdu, language, t } = useLanguage()
-  const { removeParentChildLink } = useLinkMutations()
+  const { updateParentChildKind, removeParentChildLink } = useLinkMutations()
   const { deleteUnion } = useUnionMutations()
   const { toast } = useToast()
 
@@ -112,7 +117,7 @@ export function PersonProfilePage() {
           key: `m-${sp.union.id}`,
           date: sp.union.start_date,
           label: 'Marriage',
-          detail: `Married ${getFullName(sp.person)} (${formatPrecisionDate(sp.union.start_date, 'day')})`,
+          detail: `Married ${getFullName(sp.person)} (${formatPrecisionDate(sp.union.start_date, sp.union.start_precision || 'day')})`,
         })
       }
     }
@@ -131,7 +136,7 @@ export function PersonProfilePage() {
         key: 'death',
         date: person.death_date,
         label: 'Passed Away',
-        detail: formatPrecisionDate(person.death_date, 'day'),
+        detail: formatPrecisionDate(person.death_date, person.death_precision || 'day'),
       })
     }
     return events.sort((a, b) => a.date.localeCompare(b.date))
@@ -164,8 +169,26 @@ export function PersonProfilePage() {
   const relationByPersonId = new Map(
     listPersonRelativesWithRelations(graph, person.id).map((r) => [r.person.id, r.relation]),
   )
+  const myPersonId = profile?.person_id || ''
+  const relationToMe =
+    myPersonId && myPersonId !== person.id
+      ? getCulturalRelation(graph, myPersonId, person.id)
+      : null
   const generation = generationByPersonId.get(person.id)
   const ageLabel = translateAgeLabel(language, getPersonAgeLabel(person))
+
+  const handleChangeLinkKind = async (childId, parentId, nextKind) => {
+    try {
+      await updateParentChildKind.mutateAsync({
+        child_id: childId,
+        parent_id: parentId,
+        kind: nextKind,
+      })
+      toast({ title: 'Lineage kind updated' })
+    } catch (err) {
+      toast({ tone: 'error', title: 'Could not update lineage kind', description: err.message })
+    }
+  }
 
   const handleConfirmUnlink = async () => {
     if (!unlinkConfirm) return
@@ -295,6 +318,12 @@ export function PersonProfilePage() {
                     {t('generationN', { count: generation })}
                   </Badge>
                 ) : null}
+                {relationToMe ? (
+                  <span className="inline-flex items-center gap-1 text-xs text-text-muted">
+                    <span>Your relation:</span>
+                    <CulturalRelationBadge relation={relationToMe} compact />
+                  </span>
+                ) : null}
               </div>
 
               <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -315,7 +344,9 @@ export function PersonProfilePage() {
                       {t('died')}
                     </dt>
                     <dd className="mt-0.5 font-mono text-text">
-                      {person.death_date ? formatPrecisionDate(person.death_date, 'day') : t('unknown')}
+                      {person.death_date
+                        ? formatPrecisionDate(person.death_date, person.death_precision || 'day')
+                        : t('unknown')}
                     </dd>
                   </div>
                 ) : null}
@@ -355,9 +386,7 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() =>
-                  navigate(`/people/new?relation=parent&relativeId=${person.id}&from=profile`)
-                }
+                onClick={() => setModalState({ type: 'add-parent' })}
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -367,9 +396,7 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() =>
-                  navigate(`/people/new?relation=spouse&relativeId=${person.id}&from=profile`)
-                }
+                onClick={() => setModalState({ type: 'add-spouse' })}
               >
                 <Heart className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -379,9 +406,7 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() =>
-                  navigate(`/people/new?relation=child&relativeId=${person.id}&from=profile`)
-                }
+                onClick={() => setModalState({ type: 'add-child' })}
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -391,9 +416,7 @@ export function PersonProfilePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() =>
-                  navigate(`/people/new?relation=sibling&relativeId=${person.id}&from=profile`)
-                }
+                onClick={() => setModalState({ type: 'add-sibling' })}
               >
                 <Users className="h-3.5 w-3.5" />
                 <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>
@@ -447,21 +470,37 @@ export function PersonProfilePage() {
                   </div>
                 }
                 action={
-                  isAdmin ? (
-                    <button
-                      type="button"
-                      title="Remove parent link"
-                      onClick={() =>
-                        setUnlinkConfirm({
-                          type: 'parent',
-                          parentId: p.parentId,
-                          label: getFullName(p.person),
-                        })
-                      }
-                      className="rounded-lg p-1.5 text-text-muted hover:bg-surface-muted hover:text-danger"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                  canEdit ? (
+                    <div className="flex items-center gap-1.5">
+                      <Select
+                        aria-label={`Lineage kind for ${getFullName(p.person)}`}
+                        value={p.kind || 'biological'}
+                        fullWidth={false}
+                        onChange={(e) => handleChangeLinkKind(person.id, p.parentId, e.target.value)}
+                        className="h-7 w-26 text-[11px]"
+                      >
+                        <option value="biological">{translateLineageKind(language, 'biological')}</option>
+                        <option value="adopted">{translateLineageKind(language, 'adopted')}</option>
+                        <option value="step">{translateLineageKind(language, 'step')}</option>
+                        <option value="foster">{translateLineageKind(language, 'foster')}</option>
+                      </Select>
+                      {isAdmin ? (
+                        <button
+                          type="button"
+                          title="Remove parent link"
+                          onClick={() =>
+                            setUnlinkConfirm({
+                              type: 'parent',
+                              parentId: p.parentId,
+                              label: getFullName(p.person),
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-text-muted hover:bg-surface-muted hover:text-danger"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null
                 }
               />
@@ -473,10 +512,10 @@ export function PersonProfilePage() {
           <RelativeSection title={language === 'en' ? 'SPOUSES' : t('spouses')}>
             {rels.spouses.map((sp) => {
               const startText = sp.union.start_date
-                ? formatPrecisionDate(sp.union.start_date, 'day')
+                ? formatPrecisionDate(sp.union.start_date, sp.union.start_precision || 'day')
                 : null
               const endText = sp.union.end_date
-                ? formatPrecisionDate(sp.union.end_date, 'day')
+                ? formatPrecisionDate(sp.union.end_date, sp.union.end_precision || 'day')
                 : null
               const unionDates = startText
                 ? endText
@@ -570,21 +609,37 @@ export function PersonProfilePage() {
                       </div>
                     }
                     action={
-                      isAdmin ? (
-                        <button
-                          type="button"
-                          title="Remove child link"
-                          onClick={() =>
-                            setUnlinkConfirm({
-                              type: 'child',
-                              childId: c.childId,
-                              label: getFullName(c.person),
-                            })
-                          }
-                          className="rounded-lg p-1.5 text-text-muted hover:bg-surface-muted hover:text-danger"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                      canEdit ? (
+                        <div className="flex items-center gap-1.5">
+                          <Select
+                            aria-label={`Lineage kind for ${getFullName(c.person)}`}
+                            value={c.kind || 'biological'}
+                            fullWidth={false}
+                            onChange={(e) => handleChangeLinkKind(c.childId, person.id, e.target.value)}
+                            className="h-7 w-26 text-[11px]"
+                          >
+                            <option value="biological">{translateLineageKind(language, 'biological')}</option>
+                            <option value="adopted">{translateLineageKind(language, 'adopted')}</option>
+                            <option value="step">{translateLineageKind(language, 'step')}</option>
+                            <option value="foster">{translateLineageKind(language, 'foster')}</option>
+                          </Select>
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              title="Remove child link"
+                              onClick={() =>
+                                setUnlinkConfirm({
+                                  type: 'child',
+                                  childId: c.childId,
+                                  label: getFullName(c.person),
+                                })
+                              }
+                              className="rounded-lg p-1.5 text-text-muted hover:bg-surface-muted hover:text-danger"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          ) : null}
+                        </div>
                       ) : null
                     }
                   />
@@ -603,15 +658,17 @@ export function PersonProfilePage() {
                 badge={
                   <div className="flex flex-wrap items-center gap-1.5">
                     <CulturalRelationBadge relation={relationByPersonId.get(sib.person.id)} compact />
-                    <Badge tone={sib.siblingType === 'Half' ? 'warning' : 'neutral'} className={isUrdu ? 'font-urdu text-xs' : ''}>
-                      {language === 'en'
-                        ? sib.siblingType === 'Sibling'
-                          ? 'Sibling'
-                          : `${sib.siblingType} sibling`
-                        : translateBloodLabel(
-                            language,
-                            sib.siblingType === 'Half' ? 'Half siblings' : 'Full siblings',
-                          )}
+                    <Badge tone={sib.siblingType === 'Half' || !sib.isBiological ? 'warning' : 'neutral'} className={isUrdu ? 'font-urdu text-xs' : ''}>
+                      {!sib.isBiological
+                        ? translateLineageKind(language, sib.siblingType.toLowerCase())
+                        : language === 'en'
+                          ? sib.siblingType === 'Sibling'
+                            ? 'Sibling'
+                            : `${sib.siblingType} sibling`
+                          : translateBloodLabel(
+                              language,
+                              sib.siblingType === 'Half' ? 'Half siblings' : 'Full siblings',
+                            )}
                     </Badge>
                   </div>
                 }
@@ -684,14 +741,46 @@ export function PersonProfilePage() {
       </div>
 
       {/* Relationship & Photo Modals */}
+      <AddParentModal
+        key={`add-parent-${person.id}`}
+        open={modalState?.type === 'add-parent'}
+        onClose={() => setModalState(null)}
+        person={person}
+        persons={persons}
+        graph={graph}
+        origin="profile"
+      />
+
       <SpouseUnionModal
         key={`spouse-${person.id}-${modalState?.union?.id || 'new'}`}
-        open={modalState?.type === 'edit-union'}
+        open={modalState?.type === 'edit-union' || modalState?.type === 'add-spouse'}
         onClose={() => setModalState(null)}
         person={person}
         persons={persons}
         graph={graph}
         editingUnion={modalState?.type === 'edit-union' ? modalState.union : null}
+        origin="profile"
+      />
+
+      <AddChildModal
+        key={`add-child-${person.id}`}
+        open={modalState?.type === 'add-child'}
+        onClose={() => setModalState(null)}
+        person={person}
+        persons={persons}
+        graph={graph}
+        origin="profile"
+      />
+
+      <AddSiblingModal
+        key={`add-sibling-${person.id}`}
+        open={modalState?.type === 'add-sibling'}
+        onClose={() => setModalState(null)}
+        person={person}
+        persons={persons}
+        graph={graph}
+        origin="profile"
+        onSwitchToAddParent={() => setModalState({ type: 'add-parent' })}
       />
 
       <PersonPhotoModal

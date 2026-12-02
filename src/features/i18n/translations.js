@@ -894,17 +894,20 @@ export function getUiText(language, key, vars = null) {
 
 export function translateUnionStatus(language, status) {
   if (language === 'hi') {
+    if (status === 'unlinked') return 'सह-अभिभावक (विवाह दर्ज नहीं)'
     if (status === 'widowed') return 'विधवा / विधुर'
     if (status === 'divorced') return 'तलाक़शुदा'
     if (status === 'separated') return 'अलग'
     return 'विवाहित'
   }
   if (language === 'ur') {
+    if (status === 'unlinked') return 'شریک والدین (نکاح درج نہیں)'
     if (status === 'widowed') return 'بیوہ / رنڈوا'
     if (status === 'divorced') return 'طلاق یافتہ'
     if (status === 'separated') return 'علیحدہ'
     return 'شادی شدہ'
   }
+  if (status === 'unlinked') return 'Co-parents (No marriage record)'
   if (status === 'widowed') return 'Widowed Union'
   if (status === 'divorced') return 'Divorced'
   if (status === 'separated') return 'Separated'
@@ -938,6 +941,7 @@ export function translateBloodLabel(language, label) {
     'double first cousins': 'दोहरे चचेरे/ममेरे भाई-बहन',
     'half first cousins': 'अर्ध कज़िन',
     'second cousins': 'दूसरी पीढ़ी के कज़िन',
+    'siblings': 'भाई-बहन',
     'full siblings': 'सगे भाई-बहन',
     'half siblings': 'सौतेले (अर्ध) भाई-बहन',
     'parent / child': 'माता-पिता / संतान',
@@ -951,6 +955,7 @@ export function translateBloodLabel(language, label) {
     'double first cousins': 'دوہرے کزن',
     'half first cousins': 'نصف کزن',
     'second cousins': 'دوسری پشت کے کزن',
+    'siblings': 'بہن بھائی',
     'full siblings': 'سگے بہن بھائی',
     'half siblings': 'سوتیلے بہن بھائی',
     'parent / child': 'والدین / اولاد',

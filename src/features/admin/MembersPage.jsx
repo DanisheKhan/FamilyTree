@@ -1,19 +1,20 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Shield, Users } from 'lucide-react'
+import { GitMerge, Shield, Users } from 'lucide-react'
 import { PersonPicker } from '../../components/PersonPicker'
 import { EmptyState } from '../../components/ui/Avatar'
-import { Badge } from '../../components/ui/Badge'
-import { Chip } from '../../components/ui/Badge'
+import { Badge, Chip } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Field, Select } from '../../components/ui/FormFields'
+import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
-import { formatPrecisionDate } from '../../lib/format'
+import { formatPrecisionDate, getFullName } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../auth/useSession'
 import { useLanguage } from '../i18n/useLanguage'
 import { useFamilyData, useInvalidateFamilyData } from '../people/useFamilyData'
+import { usePersonMutations } from '../people/usePersonMutations'
 
 export function MembersPage() {
   const { user, refreshProfile } = useSession()
@@ -22,8 +23,12 @@ export function MembersPage() {
   const invalidateFamily = useInvalidateFamilyData()
   const queryClient = useQueryClient()
   const { toast } = useToast()
+  const { mergeDuplicatePersons } = usePersonMutations()
 
   const [selectedRootId, setSelectedRootId] = useState('')
+  const [keepPersonId, setKeepPersonId] = useState('')
+  const [duplicatePersonId, setDuplicatePersonId] = useState('')
+  const [mergeConfirmOpen, setMergeConfirmOpen] = useState(false)
 
   const profilesQuery = useQuery({
     queryKey: ['admin-profiles'],
@@ -104,6 +109,24 @@ export function MembersPage() {
     }
   }
 
+  const handleConfirmMerge = async () => {
+    if (!keepPersonId || !duplicatePersonId || keepPersonId === duplicatePersonId) return
+    try {
+      await mergeDuplicatePersons.mutateAsync({
+        keepId: keepPersonId,
+        duplicateId: duplicatePersonId,
+      })
+      toast({
+        title: 'Records merged',
+        description: `Merged into ${getFullName(graph.personById.get(keepPersonId))}.`,
+      })
+      setDuplicatePersonId('')
+      setMergeConfirmOpen(false)
+    } catch (err) {
+      toast({ tone: 'error', title: 'Could not merge persons', description: err.message })
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -151,6 +174,62 @@ export function MembersPage() {
             </span>
           </Button>
         </div>
+      </Card>
+
+      {/* Merge Duplicate People Tool */}
+      <Card className="p-6">
+        <p className="eyebrow">DATA HYGIENE</p>
+        <h2 className="mt-1 text-lg font-semibold text-text">Merge Duplicate Persons</h2>
+        <p className="mt-1 text-sm text-text-muted">
+          Re-point all parent-child links, marriages, linked accounts, and default root settings
+          from a duplicate record onto the primary person, then remove the duplicate.
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <Field label="Keep (Primary person)">
+            <PersonPicker
+              persons={persons}
+              graph={graph}
+              value={keepPersonId}
+              onChange={setKeepPersonId}
+              excludeIds={duplicatePersonId ? [duplicatePersonId] : []}
+              placeholder="Select canonical person..."
+            />
+          </Field>
+          <Field label="Remove (Duplicate record)">
+            <PersonPicker
+              persons={persons}
+              graph={graph}
+              value={duplicatePersonId}
+              onChange={setDuplicatePersonId}
+              excludeIds={keepPersonId ? [keepPersonId] : []}
+              placeholder="Select duplicate to merge..."
+            />
+          </Field>
+          <Button
+            variant="danger"
+            disabled={
+              mergeDuplicatePersons.isPending ||
+              !keepPersonId ||
+              !duplicatePersonId ||
+              keepPersonId === duplicatePersonId
+            }
+            onClick={() => setMergeConfirmOpen(true)}
+          >
+            <GitMerge className="h-4 w-4" />
+            <span>Merge Records</span>
+          </Button>
+        </div>
+
+        <ConfirmDialog
+          open={mergeConfirmOpen}
+          onClose={() => setMergeConfirmOpen(false)}
+          onConfirm={handleConfirmMerge}
+          title="Merge duplicate person records?"
+          description={`All relationships from "${getFullName(graph.personById.get(duplicatePersonId))}" will be transferred to "${getFullName(graph.personById.get(keepPersonId))}", and the duplicate record will be deleted.`}
+          confirmLabel="Merge & Delete Duplicate"
+          loading={mergeDuplicatePersons.isPending}
+        />
       </Card>
 
       {/* Invited accounts list */}

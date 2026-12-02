@@ -81,6 +81,8 @@ function countTreeDescendants(node) {
 
 function getNonBiologicalKind(graph, personId) {
   const parents = graph.parentsOf.get(personId) || []
+  if (parents.length === 0) return null
+  if (parents.some((p) => p.kind === 'biological')) return null
   const special = parents.find((p) => p.kind && p.kind !== 'biological')
   return special ? special.kind : null
 }
@@ -100,6 +102,7 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
       childGroups: [],
       cardLocations: new Map(),
       collapsibleHostIds: [],
+      subtreeIds: new Set(),
       width: 0,
       height: 0,
       generations: 0,
@@ -170,7 +173,9 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
         canonicalLabel: slot.canonicalLabel || null,
         lineageKind:
           slot.type === 'host'
-            ? getNonBiologicalKind(graph, slot.person.id)
+            ? incomingFromParent && parentLinkKind !== 'biological'
+              ? parentLinkKind
+              : getNonBiologicalKind(graph, slot.person.id)
             : getNonBiologicalKind(graph, slot.person.id),
       })
 
@@ -208,18 +213,26 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
 
     const assignedChildIds = new Set()
 
-    for (const uInfo of unionOrder) {
-      for (const childLink of childrenOfHost) {
-        if (assignedChildIds.has(childLink.childId)) continue
-        const childParents = graph.parentsOf.get(childLink.childId) || []
-        const hasOther = childParents.some((p) => p.parentId === uInfo.otherPartnerId)
-        if (hasOther && !visitedHosts.has(childLink.childId)) {
+    // First pass: prioritize unions where both parents have a biological link to the child
+    for (const passBioOnly of [true, false]) {
+      for (const uInfo of unionOrder) {
+        for (const childLink of childrenOfHost) {
+          if (assignedChildIds.has(childLink.childId)) continue
+          const childParents = graph.parentsOf.get(childLink.childId) || []
+          const otherParentLink = childParents.find((p) => p.parentId === uInfo.otherPartnerId)
+          if (!otherParentLink || visitedHosts.has(childLink.childId)) continue
+          const bothBio = childLink.kind === 'biological' && otherParentLink.kind === 'biological'
+          if (passBioOnly && !bothBio) continue
           assignedChildIds.add(childLink.childId)
+          const edgeKind =
+            childLink.kind === 'biological' || otherParentLink.kind === 'biological'
+              ? 'biological'
+              : childLink.kind || otherParentLink.kind || 'biological'
           const childNode = buildHouseholdNode(
             childLink.childId,
             true,
             depth + 1,
-            childLink.kind || 'biological',
+            edgeKind,
           )
           childNode.parentUnionId = uInfo.unionId
           fullChildNodes.push(childNode)
@@ -379,7 +392,7 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
       const hostCard = positionedCards[anchor.hostCardIndex]
       const spouseCard = positionedCards[anchor.spouseCardIndex]
       const archTier = anchor.isAdjacentToHost ? 0 : ++nonAdjacentCount
-      const archY = topY - 18 - (archTier - 1) * 14
+      const archY = topY - 28 - (archTier - 1) * 18
       const unionObj = {
         ...anchor,
         unionIndex: uIdx,
@@ -459,6 +472,7 @@ export function buildDescendantsTreeLayout(graph, rootId, options = {}) {
     childGroups: [...childGroups.values()],
     cardLocations,
     collapsibleHostIds,
+    subtreeIds,
     width: Math.max(640, maxX - minX + PADDING_X * 2),
     height: Math.max(400, maxY + CARD_HEIGHT + PADDING_Y * 2),
     generations: maxVisibleDepth + 1,

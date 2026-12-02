@@ -28,6 +28,7 @@ import { RelationGuideModal } from '../../features/tree/RelationGuideSection'
 import { RelativesDirectoryModal } from '../../features/tree/RelativesDirectoryModal'
 import { useTreeView } from '../../features/tree/treeSidebarContext'
 import { formatLifespan, getFullName, getInitials } from '../../lib/format'
+import { matchesPersonQuery } from '../../lib/relations/validation'
 import { Avatar } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'
 
@@ -143,13 +144,7 @@ export function AppShell() {
     const q = searchQuery.trim().toLowerCase()
     if (!q) return []
     return persons
-      .filter((person) => {
-        const full = getFullName(person).toLowerCase()
-        const nick = (person.nickname || '').toLowerCase()
-        const city = (person.current_city || '').toLowerCase()
-        const birthPlace = (person.birth_place || '').toLowerCase()
-        return full.includes(q) || nick.includes(q) || city.includes(q) || birthPlace.includes(q)
-      })
+      .filter((person) => matchesPersonQuery(person, q))
       .slice(0, 8)
   }, [persons, searchQuery])
 

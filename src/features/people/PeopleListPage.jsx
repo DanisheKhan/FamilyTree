@@ -18,6 +18,7 @@ import { Card, PageHeader } from '../../components/ui/Card'
 import { Input, Select } from '../../components/ui/FormFields'
 import { Table } from '../../components/ui/Table'
 import { formatLifespan, formatPrecisionDate, getFullName } from '../../lib/format'
+import { matchesPersonQuery } from '../../lib/relations/validation'
 import { useSession } from '../auth/useSession'
 import { useLanguage } from '../i18n/useLanguage'
 import { useTreeView } from '../tree/treeSidebarContext'
@@ -68,13 +69,7 @@ export function PeopleListPage() {
       const cityVal = (person.current_city || person.birth_place || '').trim()
       if (cityFilter !== 'all' && cityVal !== cityFilter) return false
 
-      if (!q) return true
-      const full = getFullName(person).toLowerCase()
-      const nick = (person.nickname || '').toLowerCase()
-      const occ = (person.occupation || '').toLowerCase()
-      const city = (person.current_city || '').toLowerCase()
-      const place = (person.birth_place || '').toLowerCase()
-      return full.includes(q) || nick.includes(q) || occ.includes(q) || city.includes(q) || place.includes(q)
+      return matchesPersonQuery(person, q)
     })
 
     return [...list].sort((a, b) => {

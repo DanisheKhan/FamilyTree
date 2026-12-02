@@ -19,8 +19,9 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { CulturalRelationBadge } from '../../components/ui/CulturalRelationBadge'
 import { formatPrecisionDate, getFullName, getPersonAgeLabel } from '../../lib/format'
-import { listPersonRelativesWithRelations } from '../../lib/relations/culturalKinship'
+import { getCulturalRelation, listPersonRelativesWithRelations } from '../../lib/relations/culturalKinship'
 import { computePersonRelatives } from '../../lib/relations/kinship'
+import { useSession } from '../auth/useSession'
 import {
   translateAgeLabel,
   translateBloodLabel,
@@ -63,6 +64,7 @@ export function SidePanel({
 }) {
   const [activeTab, setActiveTab] = useState('overview')
   const { isUrdu, language, t } = useLanguage()
+  const { profile } = useSession()
 
   if (!person) return null
 
@@ -70,6 +72,11 @@ export function SidePanel({
   const relationByPersonId = new Map(
     listPersonRelativesWithRelations(graph, person.id).map((r) => [r.person.id, r.relation]),
   )
+  const myPersonId = profile?.person_id || ''
+  const relationToMe =
+    myPersonId && myPersonId !== person.id
+      ? getCulturalRelation(graph, myPersonId, person.id)
+      : null
   const ageLabel = translateAgeLabel(language, getPersonAgeLabel(person))
   const totalRelatives =
     rels.parents.length +
@@ -77,7 +84,9 @@ export function SidePanel({
     rels.childrenByUnion.reduce((acc, g) => acc + g.children.length, 0) +
     rels.siblings.length +
     rels.unclesAunts.length +
-    rels.grandparents.length
+    rels.cousins.length +
+    rels.grandparents.length +
+    rels.grandchildren.length
 
   return (
     <aside
@@ -127,6 +136,9 @@ export function SidePanel({
               </Badge>
               {ageLabel ? (
                 <span className="font-mono text-[11px] text-text-muted">{ageLabel}</span>
+              ) : null}
+              {relationToMe ? (
+                <CulturalRelationBadge relation={relationToMe} compact />
               ) : null}
             </div>
           </div>
@@ -262,7 +274,7 @@ export function SidePanel({
                   {person.is_living
                     ? person.current_city || person.birth_place || '—'
                     : person.death_date
-                      ? formatPrecisionDate(person.death_date, 'day')
+                      ? formatPrecisionDate(person.death_date, person.death_precision || 'day')
                       : t('unknown')}
                 </dd>
               </div>
@@ -378,8 +390,8 @@ export function SidePanel({
                             compact
                           />
                           {p.kind !== 'biological' ? (
-                            <Badge tone="warning" className="text-[10px] capitalize">
-                              {p.kind}
+                            <Badge tone="warning" className={`text-[10px] capitalize ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
+                              {translateLineageKind(language, p.kind)}
                             </Badge>
                           ) : null}
                         </div>
@@ -408,8 +420,8 @@ export function SidePanel({
                             compact
                           />
                           {sp.bloodRelation ? (
-                            <Badge tone="warning" className="text-[10px]">
-                              {sp.bloodRelation}
+                            <Badge tone="warning" className={`text-[10px] ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
+                              {translateBloodLabel(language, sp.bloodRelation)}
                             </Badge>
                           ) : null}
                         </div>
@@ -476,7 +488,11 @@ export function SidePanel({
                             relation={relationByPersonId.get(sib.person.id)}
                             compact
                           />
-                          {sib.siblingType === 'Half' ? (
+                          {!sib.isBiological ? (
+                            <Badge tone="warning" className={`text-[10px] ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
+                              {translateLineageKind(language, sib.siblingType.toLowerCase())}
+                            </Badge>
+                          ) : sib.siblingType === 'Half' ? (
                             <Badge tone="warning" className={`text-[10px] ${isUrdu ? 'font-urdu text-[11px] leading-[1.35]' : ''}`}>
                               {language === 'en' ? 'Half' : translateBloodLabel(language, 'Half siblings')}
                             </Badge>
@@ -526,6 +542,52 @@ export function SidePanel({
                       badge={
                         <CulturalRelationBadge
                           relation={relationByPersonId.get(gp.id)}
+                          compact
+                        />
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {rels.cousins.length > 0 ? (
+              <div>
+                <p className={`eyebrow px-1 ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                  {t('cousins')}
+                </p>
+                <div className="mt-1 space-y-0.5">
+                  {rels.cousins.map((c) => (
+                    <RelativeMiniRow
+                      key={c.person.id}
+                      person={c.person}
+                      onClick={() => onSelectPerson?.(c.person.id)}
+                      badge={
+                        <CulturalRelationBadge
+                          relation={relationByPersonId.get(c.person.id)}
+                          compact
+                        />
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {rels.grandchildren.length > 0 ? (
+              <div>
+                <p className={`eyebrow px-1 ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+                  {t('grandchildren')}
+                </p>
+                <div className="mt-1 space-y-0.5">
+                  {rels.grandchildren.map((gc) => (
+                    <RelativeMiniRow
+                      key={gc.id}
+                      person={gc}
+                      onClick={() => onSelectPerson?.(gc.id)}
+                      badge={
+                        <CulturalRelationBadge
+                          relation={relationByPersonId.get(gc.id)}
                           compact
                         />
                       }

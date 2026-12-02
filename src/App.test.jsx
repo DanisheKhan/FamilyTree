@@ -288,7 +288,7 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     expect(screen.getByText('वंशावली')).toBeInTheDocument()
   })
 
-  it('opens Add New page with refined quick-link workflow when clicking a quick link button', () => {
+  it('opens in-context quick-link modal from SidePanel and navigates to full quick-link page cleanly', () => {
     renderAt('/', 'editor')
 
     // Select Farhan Khan to open the Inspector Drawer with QUICK LINK buttons
@@ -299,7 +299,14 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     const drawer = screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Child' }))
 
-    // Navigates straight to the Add New page pre-configured for adding Farhan Khan's child
+    // Opens the in-context AddChildModal directly over the Tree
+    const modal = screen.getByRole('dialog')
+    expect(within(modal).getByText('Add child of Farhan Khan')).toBeInTheDocument()
+    expect(within(modal).getByRole('button', { name: 'Create new child' })).toBeInTheDocument()
+    expect(within(modal).getByRole('button', { name: 'Link existing person' })).toBeInTheDocument()
+
+    // Clicking "Full bio form" opens the full quick-link page pre-configured for Farhan Khan
+    fireEvent.click(within(modal).getByRole('link', { name: /Full bio form/i }))
     expect(screen.getByRole('heading', { name: 'Add child of Farhan Khan' })).toBeInTheDocument()
     expect(screen.getByText('Create new person')).toBeInTheDocument()
     expect(screen.getByText('Link existing person')).toBeInTheDocument()

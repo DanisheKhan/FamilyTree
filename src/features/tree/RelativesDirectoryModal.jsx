@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Crosshair, ExternalLink, Search, UsersRound } from 'lucide-react'
 import { PersonPicker } from '../../components/PersonPicker'
@@ -12,6 +12,7 @@ import {
 import { computeGenerationDepths } from '../../lib/relations/kinship'
 import { useLanguage } from '../i18n/useLanguage'
 import { LANGUAGES } from '../i18n/translations'
+import { TreeViewContext } from './treeSidebarContext'
 
 const CATEGORY_OPTIONS = [
   { key: 'all', labelKey: 'all' },
@@ -36,13 +37,17 @@ function RelativesDirectoryBody({
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('all')
 
+  const treeCtx = useContext(TreeViewContext)
   const generationMap = useMemo(() => {
+    if (treeCtx?.generationByPersonId && treeCtx.generationByPersonId.size > 0) {
+      return treeCtx.generationByPersonId
+    }
     const dated = [...persons]
       .filter((p) => p.birth_date)
       .sort((a, b) => a.birth_date.localeCompare(b.birth_date))
     const rootId = dated[0]?.id || persons[0]?.id
     return computeGenerationDepths(graph, rootId)
-  }, [persons, graph])
+  }, [treeCtx?.generationByPersonId, persons, graph])
 
   const activePerson = personId ? graph.personById.get(personId) : null
 

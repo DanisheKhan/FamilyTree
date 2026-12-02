@@ -24,12 +24,22 @@ import { Card, PageHeader } from '../../components/ui/Card'
 import { Field, Input, Select, Textarea } from '../../components/ui/FormFields'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
-import { getFullName, getYearFromDate, toPascalWords, toPascalWordsLive } from '../../lib/format'
-import { wouldCreateCycle } from '../../lib/relations/graph'
+import { getFullName, toPascalWords, toPascalWordsLive } from '../../lib/format'
+import {
+  findPotentialDuplicates,
+  validateParentChildLink,
+  validatePersonChronology,
+  validateUnionInput,
+} from '../../lib/relations/validation'
 import { removePersonPhoto, uploadPersonPhoto } from '../../lib/storage'
 import { useSession } from '../auth/useSession'
-import { translateLineageKind } from '../i18n/translations'
+import { translateLineageKind, translateUnionStatus } from '../i18n/translations'
 import { useLanguage } from '../i18n/useLanguage'
+import {
+  AddChildModal,
+  AddParentModal,
+  SpouseUnionModal,
+} from '../links/RelationshipModals'
 import { useLinkMutations } from '../links/useLinkMutations'
 import { useTreeView } from '../tree/treeSidebarContext'
 import { useUnionMutations } from '../unions/useUnionMutations'
@@ -49,6 +59,7 @@ const personSchema = z
     birth_precision: z.enum(['day', 'month', 'year']),
     birth_input: z.string().trim().optional(),
     is_living: z.boolean(),
+    death_precision: z.enum(['day', 'month', 'year']),
     death_date: z.string().trim().optional(),
     birth_place: z.string().trim().optional(),
     current_city: z.string().trim().optional(),
@@ -80,9 +91,34 @@ const personSchema = z
       }
     }
 
+    if (!values.is_living && values.death_date) {
+      if (values.death_precision === 'year' && !/^\d{4}$/.test(values.death_date)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['death_date'],
+          message: 'Enter a 4-digit year (e.g. 2002)',
+        })
+      }
+      if (values.death_precision === 'month' && !/^\d{4}-\d{2}$/.test(values.death_date)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['death_date'],
+          message: 'Enter a valid year and month',
+        })
+      }
+      if (values.death_precision === 'day' && !/^\d{4}-\d{2}-\d{2}$/.test(values.death_date)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['death_date'],
+          message: 'Enter a valid date',
+        })
+      }
+    }
+
     if (!values.is_living && values.death_date && values.birth_input) {
       const normalizedBirth = normalizeDateByPrecision(values.birth_input, values.birth_precision)
-      if (normalizedBirth && values.death_date < normalizedBirth) {
+      const normalizedDeath = normalizeDateByPrecision(values.death_date, values.death_precision)
+      if (normalizedBirth && normalizedDeath && normalizedDeath < normalizedBirth) {
         ctx.addIssue({
           code: 'custom',
           path: ['death_date'],
@@ -185,9 +221,9 @@ function PersonFormEditor({
   const { isAdmin } = useSession()
   const { isUrdu, language, t } = useLanguage()
   const { selectReturnedPerson } = useTreeView()
-  const { createPerson, updatePerson, deletePerson } = usePersonMutations()
-  const { addParentChildLink } = useLinkMutations()
-  const { createUnion } = useUnionMutations()
+  const { createPersonWithLinks, updatePerson, deletePerson } = usePersonMutations()
+  const { addParentChildLink, updateParentChildKind } = useLinkMutations()
+  const { createUnion, updateUnion } = useUnionMutations()
   const { toast } = useToast()
 
   const isQuickLinkMode = Boolean(quickRelation && relativePerson)
@@ -209,12 +245,15 @@ function PersonFormEditor({
   const [pendingPayload, setPendingPayload] = useState(null)
   const [pendingSaveMode, setPendingSaveMode] = useState('finish')
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [editRelModal, setEditRelModal] = useState(null)
   const [connectOpen, setConnectOpen] = useState(false)
   const [parent1Id, setParent1Id] = useState('')
   const [parent2Id, setParent2Id] = useState('')
   const [parentKind, setParentKind] = useState('biological')
+  const [recordParentsUnion, setRecordParentsUnion] = useState(true)
   const [spouseId, setSpouseId] = useState('')
   const [unionStatus, setUnionStatus] = useState('married')
+  const [markSpousesWidowed, setMarkSpousesWidowed] = useState(true)
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState('')
   const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false)
@@ -250,7 +289,11 @@ function PersonFormEditor({
           existingPerson.birth_precision || 'day',
         ),
         is_living: existingPerson.is_living,
-        death_date: existingPerson.death_date || '',
+        death_precision: existingPerson.death_precision || 'day',
+        death_date: extractInputValueByPrecision(
+          existingPerson.death_date || '',
+          existingPerson.death_precision || 'day',
+        ),
         birth_place: existingPerson.birth_place || '',
         current_city: existingPerson.current_city || '',
         occupation: existingPerson.occupation || '',
@@ -280,6 +323,7 @@ function PersonFormEditor({
       birth_precision: 'day',
       birth_input: '',
       is_living: true,
+      death_precision: 'day',
       death_date: '',
       birth_place: '',
       current_city: '',
@@ -311,6 +355,7 @@ function PersonFormEditor({
   }, [isQuickLinkMode, quickMode, setFocus])
 
   const birthPrecision = useWatch({ control, name: 'birth_precision' })
+  const deathPrecision = useWatch({ control, name: 'death_precision' })
   const genderValue = useWatch({ control, name: 'gender' })
   const isLiving = useWatch({ control, name: 'is_living' })
   const birthInput = useWatch({ control, name: 'birth_input' })
@@ -346,77 +391,158 @@ function PersonFormEditor({
 
   // Soft warning check (does not block saving)
   const softWarning = useMemo(() => {
-    const birthYear = Number((birthInput || '').slice(0, 4))
-    const deathYear = Number((deathDate || '').slice(0, 4))
-    if (birthYear && deathYear && deathYear - birthYear > 115) {
-      return `Age between ${birthYear} and ${deathYear} exceeds 115 years — double-check dates.`
+    const chrono = validatePersonChronology({
+      birth_input: birthInput,
+      death_date: deathDate,
+      is_living: isLiving,
+    })
+    const warnings = [...chrono.warnings]
+
+    if (!isEditing && !isQuickLinkMode) {
+      const candidateBirth = normalizeDateByPrecision(birthInput, birthPrecision)
+      const candidatePerson = {
+        first_name: firstNameValue || 'New',
+        last_name: lastNameValue || 'Khan',
+        gender: genderValue,
+        birth_date: candidateBirth,
+        death_date: isLiving ? null : normalizeDateByPrecision(deathDate, deathPrecision),
+      }
+      if (parent1Id) {
+        const res1 = validateParentChildLink(graph, {
+          parentId: parent1Id,
+          kind: parentKind,
+          childPerson: candidatePerson,
+          parentPerson: graph.personById.get(parent1Id),
+        })
+        warnings.push(...res1.errors, ...res1.warnings)
+      }
+      if (parent2Id && parent2Id !== parent1Id) {
+        const res2 = validateParentChildLink(graph, {
+          parentId: parent2Id,
+          kind: parentKind,
+          childPerson: candidatePerson,
+          parentPerson: graph.personById.get(parent2Id),
+        })
+        warnings.push(...res2.errors, ...res2.warnings)
+      }
+      if (spouseId) {
+        const uRes = validateUnionInput(graph, {
+          partner1: candidatePerson,
+          partner2Id: spouseId,
+          partner2: graph.personById.get(spouseId),
+          status: unionStatus,
+        })
+        warnings.push(...uRes.errors, ...uRes.warnings)
+      }
     }
-    return ''
-  }, [birthInput, deathDate])
+
+    return [...new Set(warnings)].join(' ')
+  }, [
+    birthInput,
+    birthPrecision,
+    deathDate,
+    deathPrecision,
+    isLiving,
+    isEditing,
+    isQuickLinkMode,
+    firstNameValue,
+    lastNameValue,
+    genderValue,
+    parent1Id,
+    parent2Id,
+    parentKind,
+    spouseId,
+    unionStatus,
+    graph,
+  ])
+
+  const activeMarriedUnions = useMemo(() => {
+    if (!isEditing || !existingPerson) return []
+    return (graph.spousesOf.get(existingPerson.id) || []).filter(
+      (sp) => sp.union?.status === 'married',
+    )
+  }, [isEditing, existingPerson, graph.spousesOf])
+
+  const standaloneParentsNeedUnion = useMemo(() => {
+    if (!parent1Id || !parent2Id || parent1Id === parent2Id) return false
+    return !(graph.unionsOf.get(parent1Id) || []).some(
+      (u) => u.partner1_id === parent2Id || u.partner2_id === parent2Id,
+    )
+  }, [parent1Id, parent2Id, graph.unionsOf])
 
   // Relation-specific validations & soft warnings in Quick Link mode
   const quickSoftWarning = useMemo(() => {
     if (!isQuickLinkMode || !relativePerson) return ''
     const warnings = []
-
-    if (quickRelation === 'parent') {
-      const bioAdoptedCount = relativeParents.filter(
-        (p) => p.kind === 'biological' || p.kind === 'adopted',
-      ).length
-      if ((quickLinkKind === 'biological' || quickLinkKind === 'adopted') && bioAdoptedCount >= 2) {
-        warnings.push(
-          'This person already has 2 biological/adopted parents. Only step or foster links can be added unless an existing parent is unlinked.',
-        )
-      }
-      const childYear = Number(getYearFromDate(relativePerson.birth_date))
-      const parentYear =
-        quickMode === 'link'
-          ? Number(getYearFromDate(graph.personById.get(existingMatchId)?.birth_date))
-          : Number((birthInput || '').slice(0, 4))
-      if (childYear && parentYear && parentYear >= childYear) {
-        warnings.push(`Parent birth year (${parentYear}) is not earlier than child (${childYear}).`)
-      }
-      if (quickMode === 'link' && existingMatchId && wouldCreateCycle(graph, relativePerson.id, existingMatchId)) {
-        warnings.push('Selecting this person would create an ancestor cycle and is blocked.')
-      }
+    const candidatePerson = {
+      first_name: firstNameValue || 'New',
+      last_name: lastNameValue || 'Khan',
+      gender: genderValue,
+      birth_date: normalizeDateByPrecision(birthInput, birthPrecision),
+      death_date: isLiving ? null : normalizeDateByPrecision(deathDate, deathPrecision),
+      is_living: isLiving,
     }
 
-    if (quickRelation === 'child' && quickMode === 'link' && existingMatchId) {
-      if (wouldCreateCycle(graph, existingMatchId, relativePerson.id)) {
-        warnings.push('Selecting this person would create an ancestor cycle and is blocked.')
-      }
+    if (quickRelation === 'parent') {
+      const targetParent =
+        quickMode === 'link' ? graph.personById.get(existingMatchId) : candidatePerson
+      const res = validateParentChildLink(graph, {
+        childId: relativePerson.id,
+        parentId: quickMode === 'link' ? existingMatchId : null,
+        kind: quickLinkKind,
+        childPerson: relativePerson,
+        parentPerson: targetParent,
+      })
+      warnings.push(...res.errors, ...res.warnings)
+    }
+
+    if (quickRelation === 'child') {
+      const targetChild =
+        quickMode === 'link' ? graph.personById.get(existingMatchId) : candidatePerson
+      const res = validateParentChildLink(graph, {
+        childId: quickMode === 'link' ? existingMatchId : null,
+        parentId: relativePerson.id,
+        kind: quickLinkKind,
+        childPerson: targetChild,
+        parentPerson: relativePerson,
+      })
+      warnings.push(...res.errors, ...res.warnings)
     }
 
     if (quickRelation === 'spouse') {
-      const startYear = Number((quickStartDate || '').slice(0, 4))
-      if (startYear) {
-        const p1Year = Number(getYearFromDate(relativePerson.birth_date))
-        const p2Year =
-          quickMode === 'link'
-            ? Number(getYearFromDate(graph.personById.get(existingMatchId)?.birth_date))
-            : Number((birthInput || '').slice(0, 4))
-        if (p1Year && startYear - p1Year < 15) {
-          warnings.push(
-            `Marriage start year (${startYear}) puts ${getFullName(relativePerson)} under age 15.`,
-          )
-        }
-        if (p2Year && startYear - p2Year < 15) {
-          warnings.push(`Marriage start year (${startYear}) puts spouse under age 15.`)
-        }
-      }
+      const targetSpouse =
+        quickMode === 'link' ? graph.personById.get(existingMatchId) : candidatePerson
+      const res = validateUnionInput(graph, {
+        partner1Id: relativePerson.id,
+        partner2Id: quickMode === 'link' ? existingMatchId : null,
+        partner1: relativePerson,
+        partner2: targetSpouse,
+        status: quickUnionStatus,
+        startDate: quickStartDate,
+        endDate: quickEndDate,
+      })
+      warnings.push(...res.errors, ...res.warnings)
     }
 
-    return warnings.join(' ')
+    return [...new Set(warnings)].join(' ')
   }, [
     isQuickLinkMode,
     relativePerson,
     quickRelation,
-    relativeParents,
     quickLinkKind,
     quickMode,
     existingMatchId,
+    firstNameValue,
+    lastNameValue,
+    genderValue,
     birthInput,
+    birthPrecision,
+    deathDate,
+    deathPrecision,
+    isLiving,
+    quickUnionStatus,
     quickStartDate,
+    quickEndDate,
     graph,
   ])
 
@@ -475,6 +601,9 @@ function PersonFormEditor({
 
   function buildDbPayload(values) {
     const birthDate = normalizeDateByPrecision(values.birth_input, values.birth_precision)
+    const deathDateNormalized = values.is_living
+      ? null
+      : normalizeDateByPrecision(values.death_date, values.death_precision)
     return {
       first_name: toPascalWords(values.first_name),
       last_name: toPascalWords(values.last_name) || 'Khan',
@@ -483,7 +612,8 @@ function PersonFormEditor({
       birth_precision: values.birth_precision,
       birth_date: birthDate,
       is_living: values.is_living,
-      death_date: values.is_living ? null : values.death_date?.trim() || null,
+      death_precision: values.is_living ? 'day' : values.death_precision,
+      death_date: deathDateNormalized,
       birth_place: toPascalWords(values.birth_place) || null,
       current_city: toPascalWords(values.current_city) || null,
       occupation: toPascalWords(values.occupation) || null,
@@ -491,12 +621,49 @@ function PersonFormEditor({
     }
   }
 
+  function buildQuickLinksSpec() {
+    const parentLinks = []
+    const spouseLinks = []
+    if (!isQuickLinkMode || !relativePerson) return { parentLinks, spouseLinks }
+
+    if (quickRelation === 'child') {
+      parentLinks.push({ parent_id: relativePerson.id, kind: quickLinkKind })
+      if (otherParentId && otherParentId !== '__unknown__' && otherParentId !== relativePerson.id) {
+        parentLinks.push({ parent_id: otherParentId, kind: quickLinkKind })
+      }
+    } else if (quickRelation === 'spouse') {
+      spouseLinks.push({
+        partner1_id: relativePerson.id,
+        status: quickUnionStatus,
+        start_date: quickStartDate || null,
+        end_date: quickUnionStatus === 'married' ? null : quickEndDate || null,
+        notes: quickUnionNotes.trim() || null,
+      })
+    } else if (quickRelation === 'parent') {
+      parentLinks.push({ child_id: relativePerson.id, kind: quickLinkKind })
+      if (alsoRecordSpouse && soleExistingParentForSpousePrompt) {
+        spouseLinks.push({
+          partner1_id: soleExistingParentForSpousePrompt.id,
+          status: 'married',
+        })
+      }
+    } else if (quickRelation === 'sibling') {
+      for (const pid of sharedParentIds) {
+        parentLinks.push({ parent_id: pid, kind: quickLinkKind })
+      }
+    }
+    return { parentLinks, spouseLinks }
+  }
+
   async function applyQuickRelationshipLinks(targetPersonId) {
     if (!isQuickLinkMode || !relativePerson) return
     if (quickRelation === 'child') {
-      if (wouldCreateCycle(graph, targetPersonId, relativePerson.id)) {
-        throw new Error('Selecting this person would create an ancestor cycle.')
-      }
+      const check1 = validateParentChildLink(graph, {
+        childId: targetPersonId,
+        parentId: relativePerson.id,
+        kind: quickLinkKind,
+      })
+      if (check1.errors.length > 0) throw new Error(check1.errors[0])
       await addParentChildLink.mutateAsync({
         child_id: targetPersonId,
         parent_id: relativePerson.id,
@@ -520,13 +687,16 @@ function PersonFormEditor({
         partner2_id: targetPersonId,
         status: quickUnionStatus,
         start_date: quickStartDate || null,
-        end_date: quickEndDate || null,
+        end_date: quickUnionStatus === 'married' ? null : quickEndDate || null,
         notes: quickUnionNotes.trim() || null,
       })
     } else if (quickRelation === 'parent') {
-      if (wouldCreateCycle(graph, relativePerson.id, targetPersonId)) {
-        throw new Error('A person cannot become their own ancestor.')
-      }
+      const checkParent = validateParentChildLink(graph, {
+        childId: relativePerson.id,
+        parentId: targetPersonId,
+        kind: quickLinkKind,
+      })
+      if (checkParent.errors.length > 0) throw new Error(checkParent.errors[0])
       await addParentChildLink.mutateAsync({
         child_id: relativePerson.id,
         parent_id: targetPersonId,
@@ -580,6 +750,7 @@ function PersonFormEditor({
       birth_precision: 'day',
       birth_input: '',
       is_living: true,
+      death_precision: 'day',
       death_date: '',
       birth_place: '',
       current_city: '',
@@ -610,6 +781,18 @@ function PersonFormEditor({
         ) {
           removePersonPhoto(existingPerson.photo_path).catch(() => {})
         }
+        if (existingPerson?.is_living && !payload.is_living && markSpousesWidowed && activeMarriedUnions.length > 0) {
+          for (const sp of activeMarriedUnions) {
+            await updateUnion.mutateAsync({
+              id: sp.union.id,
+              values: {
+                status: 'widowed',
+                end_date: payload.death_date || null,
+                end_precision: payload.death_date ? payload.death_precision || 'day' : 'day',
+              },
+            })
+          }
+        }
         toast({ title: 'Person updated', description: getFullName(updated) })
         navigate(`/people/${updated.id}`)
       } else {
@@ -622,35 +805,37 @@ function PersonFormEditor({
           return
         }
 
-        const created = await createPerson.mutateAsync(payload)
+        let parentLinks = []
+        let spouseLinks = []
+
+        if (isQuickLinkMode) {
+          const spec = buildQuickLinksSpec()
+          parentLinks = spec.parentLinks
+          spouseLinks = spec.spouseLinks
+        } else {
+          const parentIds = [parent1Id, parent2Id].filter(
+            (pid, idx, arr) => pid && arr.indexOf(pid) === idx,
+          )
+          parentLinks = parentIds.map((pid) => ({ parent_id: pid, kind: parentKind }))
+          if (spouseId && !parentIds.includes(spouseId)) {
+            spouseLinks.push({ partner2_id: spouseId, status: unionStatus })
+          }
+          if (standaloneParentsNeedUnion && recordParentsUnion) {
+            spouseLinks.push({ partner1_id: parent1Id, partner2_id: parent2Id, status: 'married' })
+          }
+        }
+
+        const created = await createPersonWithLinks.mutateAsync({
+          person: payload,
+          parentLinks,
+          spouseLinks,
+        })
         if (photoFile) {
           const uploadedPath = await uploadPersonPhoto(created.id, photoFile)
           await updatePerson.mutateAsync({
             id: created.id,
             values: { photo_path: uploadedPath },
           })
-        }
-
-        if (isQuickLinkMode) {
-          await applyQuickRelationshipLinks(created.id)
-        } else {
-          const parentIds = [parent1Id, parent2Id].filter(
-            (pid, idx, arr) => pid && arr.indexOf(pid) === idx,
-          )
-          for (const pid of parentIds) {
-            await addParentChildLink.mutateAsync({
-              child_id: created.id,
-              parent_id: pid,
-              kind: parentKind,
-            })
-          }
-          if (spouseId && !parentIds.includes(spouseId)) {
-            await createUnion.mutateAsync({
-              partner1_id: created.id,
-              partner2_id: spouseId,
-              status: unionStatus,
-            })
-          }
         }
 
         toast({ title: 'Person added', description: getFullName(created) })
@@ -711,18 +896,9 @@ function PersonFormEditor({
     handleSubmit(async (values) => {
       const payload = buildDbPayload(values)
 
-      // Duplicate check on create: same first name + same birth date/year
-      if (!isEditing && payload.birth_date) {
-        const targetYear = getYearFromDate(payload.birth_date)
-        const matches = persons.filter((p) => {
-          if (p.first_name.trim().toLowerCase() !== payload.first_name.toLowerCase()) return false
-          if (!p.birth_date) return false
-          if (p.birth_date === payload.birth_date) return true
-          return (
-            (payload.birth_precision === 'year' || p.birth_precision === 'year') &&
-            getYearFromDate(p.birth_date) === targetYear
-          )
-        })
+      // Duplicate check on create (name + birth year, or full name even without birth date)
+      if (!isEditing) {
+        const matches = findPotentialDuplicates(persons, payload)
         if (matches.length > 0) {
           setDuplicateMatches(matches)
           setPendingPayload(payload)
@@ -738,7 +914,7 @@ function PersonFormEditor({
 
   const handleConfirmDelete = async () => {
     try {
-      await deletePerson.mutateAsync(id)
+      await deletePerson.mutateAsync({ id, photoPath: existingPerson?.photo_path || null })
       toast({ title: 'Person deleted' })
       navigate('/people')
     } catch (err) {
@@ -960,10 +1136,10 @@ function PersonFormEditor({
                     value={quickUnionStatus}
                     onChange={(e) => setQuickUnionStatus(e.target.value)}
                   >
-                    <option value="married">{t('guideMarriedTitle')}</option>
-                    <option value="widowed">{t('guideWidowedTitle')}</option>
-                    <option value="divorced">{t('guideDivorcedTitle')}</option>
-                    <option value="separated">{t('guideDivorcedTitle')}</option>
+                    <option value="married">{translateUnionStatus(language, 'married')}</option>
+                    <option value="widowed">{translateUnionStatus(language, 'widowed')}</option>
+                    <option value="divorced">{translateUnionStatus(language, 'divorced')}</option>
+                    <option value="separated">{translateUnionStatus(language, 'separated')}</option>
                   </Select>
                 </Field>
                 <Field
@@ -1383,8 +1559,54 @@ function PersonFormEditor({
 
             {!isLiving ? (
               <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('deathDate')}</span>} htmlFor="death_date" error={errors.death_date?.message}>
-                <Input id="death_date" type="date" {...register('death_date')} />
+                <div className="flex gap-2">
+                  <Select
+                    aria-label="Death date precision"
+                    value={deathPrecision}
+                    fullWidth={false}
+                    className="w-28 shrink-0"
+                    {...register('death_precision', {
+                      onChange: () => setValue('death_date', ''),
+                    })}
+                  >
+                    <option value="day">Day</option>
+                    <option value="month">Month</option>
+                    <option value="year">Year</option>
+                  </Select>
+                  {deathPrecision === 'year' ? (
+                    <Input
+                      id="death_date"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      placeholder="YYYY"
+                      {...register('death_date')}
+                    />
+                  ) : deathPrecision === 'month' ? (
+                    <Input id="death_date" type="month" {...register('death_date')} />
+                  ) : (
+                    <Input id="death_date" type="date" {...register('death_date')} />
+                  )}
+                </div>
               </Field>
+            ) : null}
+
+            {isEditing && existingPerson?.is_living && !isLiving && activeMarriedUnions.length > 0 ? (
+              <div className="flex items-end md:col-span-2 lg:col-span-3">
+                <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-xs font-medium text-text">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-primary"
+                    checked={markSpousesWidowed}
+                    onChange={(e) => setMarkSpousesWidowed(e.target.checked)}
+                  />
+                  <span>
+                    Also update {activeMarriedUnions.length} active marriage
+                    {activeMarriedUnions.length > 1 ? 's' : ''} (
+                    {activeMarriedUnions.map((s) => getFullName(s.person)).join(', ')}) to Widowed
+                  </span>
+                </label>
+              </div>
             ) : null}
 
             <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('birthPlace')}</span>} htmlFor="birth_place" error={errors.birth_place?.message}>
@@ -1493,13 +1715,31 @@ function PersonFormEditor({
                     </Field>
                     <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('marriageStatus')}</span>}>
                       <Select value={unionStatus} onChange={(e) => setUnionStatus(e.target.value)}>
-                        <option value="married">{t('guideMarriedTitle')}</option>
-                        <option value="widowed">{t('guideWidowedTitle')}</option>
-                        <option value="divorced">{t('guideDivorcedTitle')}</option>
-                        <option value="separated">{t('guideDivorcedTitle')}</option>
+                        <option value="married">{translateUnionStatus(language, 'married')}</option>
+                        <option value="widowed">{translateUnionStatus(language, 'widowed')}</option>
+                        <option value="divorced">{translateUnionStatus(language, 'divorced')}</option>
+                        <option value="separated">{translateUnionStatus(language, 'separated')}</option>
                       </Select>
                     </Field>
                   </div>
+
+                  {standaloneParentsNeedUnion ? (
+                    <div className="md:col-span-2">
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs font-medium text-text">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-primary"
+                          checked={recordParentsUnion}
+                          onChange={(e) => setRecordParentsUnion(e.target.checked)}
+                        />
+                        <span>
+                          Also record marriage between{' '}
+                          {getFullName(graph.personById.get(parent1Id))} and{' '}
+                          {getFullName(graph.personById.get(parent2Id))}
+                        </span>
+                      </label>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -1574,6 +1814,182 @@ function PersonFormEditor({
           </div>
         </form>
       </Card>
+      ) : null}
+
+      {isEditing && existingPerson ? (
+        <Card className="p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <p className="eyebrow">CONNECTED RELATIONSHIPS</p>
+              <h2 className="mt-0.5 text-base font-semibold text-text">
+                Manage parents, spouses &amp; children without leaving Edit
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setEditRelModal({ type: 'add-parent' })}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t('addParent')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setEditRelModal({ type: 'add-spouse' })}
+              >
+                <Heart className="h-3.5 w-3.5" />
+                <span>{t('addSpouse')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setEditRelModal({ type: 'add-child' })}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>{t('addChild')}</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="space-y-2">
+              <p className="eyebrow text-[10px]">PARENTS</p>
+              {(graph.parentsOf.get(existingPerson.id) || []).length === 0 ? (
+                <p className="text-xs text-text-muted">No parents linked.</p>
+              ) : (
+                (graph.parentsOf.get(existingPerson.id) || []).map((p) => (
+                  <div
+                    key={p.parentId}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/40 px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-medium text-text">{getFullName(p.person)}</span>
+                    <Select
+                      value={p.kind || 'biological'}
+                      fullWidth={false}
+                      className="h-7 w-24 text-[11px]"
+                      onChange={async (e) => {
+                        try {
+                          await updateParentChildKind.mutateAsync({
+                            child_id: existingPerson.id,
+                            parent_id: p.parentId,
+                            kind: e.target.value,
+                          })
+                          toast({ title: 'Lineage kind updated' })
+                        } catch (err) {
+                          toast({ tone: 'error', title: 'Update failed', description: err.message })
+                        }
+                      }}
+                    >
+                      <option value="biological">Bio</option>
+                      <option value="adopted">Adopted</option>
+                      <option value="step">Step</option>
+                      <option value="foster">Foster</option>
+                    </Select>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="eyebrow text-[10px]">SPOUSES</p>
+              {(graph.spousesOf.get(existingPerson.id) || []).length === 0 ? (
+                <p className="text-xs text-text-muted">No spouses linked.</p>
+              ) : (
+                (graph.spousesOf.get(existingPerson.id) || []).map((sp) => (
+                  <div
+                    key={sp.union.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/40 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-text">{getFullName(sp.person)}</div>
+                      <div className="text-[10.5px] capitalize text-text-muted">{sp.union.status}</div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditRelModal({ type: 'edit-union', union: sp.union })}
+                    >
+                      Edit
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="eyebrow text-[10px]">CHILDREN</p>
+              {(graph.childrenOf.get(existingPerson.id) || []).length === 0 ? (
+                <p className="text-xs text-text-muted">No children linked.</p>
+              ) : (
+                (graph.childrenOf.get(existingPerson.id) || []).map((c) => (
+                  <div
+                    key={c.childId}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/40 px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-medium text-text">{getFullName(c.person)}</span>
+                    <Select
+                      value={c.kind || 'biological'}
+                      fullWidth={false}
+                      className="h-7 w-24 text-[11px]"
+                      onChange={async (e) => {
+                        try {
+                          await updateParentChildKind.mutateAsync({
+                            child_id: c.childId,
+                            parent_id: existingPerson.id,
+                            kind: e.target.value,
+                          })
+                          toast({ title: 'Lineage kind updated' })
+                        } catch (err) {
+                          toast({ tone: 'error', title: 'Update failed', description: err.message })
+                        }
+                      }}
+                    >
+                      <option value="biological">Bio</option>
+                      <option value="adopted">Adopted</option>
+                      <option value="step">Step</option>
+                      <option value="foster">Foster</option>
+                    </Select>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <AddParentModal
+            key={`edit-add-parent-${existingPerson.id}`}
+            open={editRelModal?.type === 'add-parent'}
+            onClose={() => setEditRelModal(null)}
+            person={existingPerson}
+            persons={persons}
+            graph={graph}
+            origin="profile"
+          />
+          <SpouseUnionModal
+            key={`edit-spouse-${existingPerson.id}-${editRelModal?.union?.id || 'new'}`}
+            open={editRelModal?.type === 'add-spouse' || editRelModal?.type === 'edit-union'}
+            onClose={() => setEditRelModal(null)}
+            person={existingPerson}
+            persons={persons}
+            graph={graph}
+            editingUnion={editRelModal?.type === 'edit-union' ? editRelModal.union : null}
+            origin="profile"
+          />
+          <AddChildModal
+            key={`edit-add-child-${existingPerson.id}`}
+            open={editRelModal?.type === 'add-child'}
+            onClose={() => setEditRelModal(null)}
+            person={existingPerson}
+            persons={persons}
+            graph={graph}
+            origin="profile"
+          />
+        </Card>
       ) : null}
 
       {/* Duplicate person warning modal */}

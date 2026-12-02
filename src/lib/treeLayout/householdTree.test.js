@@ -138,4 +138,38 @@ describe('household tree layout', () => {
       }
     }
   })
+
+  it('routes half-siblings only from their shared parent in Focus layout and groups multi-spouse children by union', () => {
+    // Farhan (Yusuf + Amina) has half-sister Sana (Yusuf + Sakina)
+    const focusFarhan = buildFocusTreeLayout(graph, 'farhan')
+    const sanaLine = focusFarhan.lines.find((l) => l.toId === 'sana')
+    expect(sanaLine?.fromId).toBe('yusuf')
+    expect(sanaLine?.fromPartnerId).toBeNull()
+
+    const farhanLine = focusFarhan.lines.find((l) => l.toId === 'farhan')
+    expect(farhanLine?.fromPartnerId).toBe('amina')
+
+    // Yusuf has Amina (left) and Sakina (right): Farhan should appear to the left of Sana
+    const focusYusuf = buildFocusTreeLayout(graph, 'yusuf')
+    const farhanCard = focusYusuf.cards.find((c) => c.person.id === 'farhan')
+    const sanaCard = focusYusuf.cards.find((c) => c.person.id === 'sana')
+    expect(farhanCard.x).toBeLessThan(sanaCard.x)
+  })
+
+  it('marks Focus co-parent rail as unlinked when no union row exists', () => {
+    const miniGraph = buildFamilyGraph(
+      [
+        { id: 'p1', first_name: 'Ali', last_name: 'Khan', gender: 'male' },
+        { id: 'p2', first_name: 'Sara', last_name: 'Khan', gender: 'female' },
+        { id: 'c1', first_name: 'Zain', last_name: 'Khan', gender: 'male' },
+      ],
+      [],
+      [
+        { child_id: 'c1', parent_id: 'p1', kind: 'biological' },
+        { child_id: 'c1', parent_id: 'p2', kind: 'biological' },
+      ],
+    )
+    const focus = buildFocusTreeLayout(miniGraph, 'c1')
+    expect(focus.unionLines[0]?.status).toBe('unlinked')
+  })
 })

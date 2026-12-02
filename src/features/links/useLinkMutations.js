@@ -19,6 +19,22 @@ export function useLinkMutations() {
     onSuccess: invalidate,
   })
 
+  const updateParentChildKind = useMutation({
+    mutationFn: async ({ child_id, parent_id, kind }) => {
+      const { data, error } = await supabase
+        .from('parent_child')
+        .update({ kind })
+        .eq('child_id', child_id)
+        .eq('parent_id', parent_id)
+        .select('child_id, parent_id, kind, created_at')
+        .single()
+
+      if (error) throw error
+      return data
+    },
+    onSuccess: invalidate,
+  })
+
   const removeParentChildLink = useMutation({
     mutationFn: async ({ child_id, parent_id }) => {
       const { error } = await supabase
@@ -32,5 +48,5 @@ export function useLinkMutations() {
     onSuccess: invalidate,
   })
 
-  return { addParentChildLink, removeParentChildLink }
+  return { addParentChildLink, updateParentChildKind, removeParentChildLink }
 }

@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router-dom'
 import { computeGenerationDepths } from '../../lib/relations/kinship'
 import { buildFocusTreeLayout } from '../../lib/treeLayout/focusLayout'
 import { buildDescendantsTreeLayout } from '../../lib/treeLayout/householdTree'
+import { useSession } from '../auth/useSession'
 import { useFamilyData } from '../people/useFamilyData'
 import { TreeViewContext } from './treeSidebarContext'
 
 export function TreeViewProvider({ children }) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { profile } = useSession()
   const { persons, unions, settings, graph, isLoading, error } = useFamilyData()
 
   const defaultRootId = useMemo(() => {
@@ -133,15 +135,28 @@ export function TreeViewProvider({ children }) {
         ? focusPersonId
         : activeSelectedId || activeRootId
 
+  const fullDescendantsLayout = useMemo(
+    () => buildDescendantsTreeLayout(graph, activeRootId),
+    [graph, activeRootId],
+  )
+
   const layout = useMemo(() => {
     if (viewMode === 'focus') {
       return buildFocusTreeLayout(graph, activeFocusId)
+    }
+    if (collapsedIds.size === 0 && maxDepth === null) {
+      return fullDescendantsLayout
     }
     return buildDescendantsTreeLayout(graph, activeRootId, {
       collapsedIds,
       maxDepth,
     })
-  }, [viewMode, graph, activeRootId, activeFocusId, collapsedIds, maxDepth])
+  }, [viewMode, graph, activeRootId, activeFocusId, collapsedIds, maxDepth, fullDescendantsLayout])
+
+  const outsideTreePeople = useMemo(
+    () => persons.filter((p) => !fullDescendantsLayout.cardLocations?.has(p.id)),
+    [persons, fullDescendantsLayout],
+  )
 
   const generationByPersonId = useMemo(
     () => computeGenerationDepths(graph, defaultRootId || activeRootId),
@@ -153,11 +168,10 @@ export function TreeViewProvider({ children }) {
     () => unions.filter((u) => u.status === 'married').length,
     [unions],
   )
-  const generationsCount = useMemo(() => {
-    if (viewMode === 'descendants') return layout.maxGenerations || layout.generations || 0
-    const full = buildDescendantsTreeLayout(graph, activeRootId)
-    return full.maxGenerations || full.generations || 0
-  }, [viewMode, layout, graph, activeRootId])
+  const generationsCount = useMemo(
+    () => fullDescendantsLayout.maxGenerations || fullDescendantsLayout.generations || 0,
+    [fullDescendantsLayout],
+  )
 
   const citiesCount = useMemo(() => {
     const cities = new Set()
@@ -220,6 +234,42 @@ export function TreeViewProvider({ children }) {
     [viewMode, layout.cardLocations, setSelectedPersonId, pulseHighlight],
   )
 
+  const pendingPanPersonRef = useRef('')
+
+  useEffect(() => {
+    const pid = pendingPanPersonRef.current
+    if (!pid || viewMode !== 'descendants') return
+    const loc = layout.cardLocations?.get(pid)
+    if (!loc) return
+    pendingPanPersonRef.current = ''
+    window.setTimeout(() => {
+      controlsRef.current?.focusPoint(loc.x, loc.y)
+    }, 60)
+  }, [viewMode, layout.cardLocations])
+
+  const collectAncestorPathIds = useCallback(
+    (targetId) => {
+      const toExpand = new Set()
+      const seeds = [targetId]
+      for (const sp of graph.spousesOf.get(targetId) || []) {
+        seeds.push(sp.spouseId)
+      }
+      const visited = new Set()
+      const queue = [...seeds]
+      while (queue.length > 0) {
+        const cur = queue.shift()
+        if (visited.has(cur)) continue
+        visited.add(cur)
+        toExpand.add(cur)
+        for (const p of graph.parentsOf.get(cur) || []) {
+          queue.push(p.parentId)
+        }
+      }
+      return toExpand
+    },
+    [graph],
+  )
+
   const handleJumpSearch = useCallback(
     (personId) => {
       setSelectedPersonId(personId)
@@ -231,6 +281,17 @@ export function TreeViewProvider({ children }) {
         const loc = layout.cardLocations?.get(personId)
         if (loc) {
           controlsRef.current?.focusPoint(loc.x, loc.y)
+        } else if (fullDescendantsLayout.cardLocations?.has(personId)) {
+          const ancestorIds = collectAncestorPathIds(personId)
+          setCollapsedIds((prev) => {
+            const next = new Set(prev)
+            for (const aid of ancestorIds) next.delete(aid)
+            return next
+          })
+          if (maxDepth !== null) {
+            setMaxDepth(null)
+          }
+          pendingPanPersonRef.current = personId
         } else {
           setLocalViewMode('focus')
           setFocusPersonId(personId)
@@ -241,6 +302,11 @@ export function TreeViewProvider({ children }) {
     [
       viewMode,
       layout.cardLocations,
+      fullDescendantsLayout.cardLocations,
+      collectAncestorPathIds,
+      maxDepth,
+      setCollapsedIds,
+      setMaxDepth,
       setSearchParams,
       setSelectedPersonId,
       setFocusPersonId,
@@ -260,7 +326,17 @@ export function TreeViewProvider({ children }) {
   const switchToDescendants = useCallback(() => {
     setLocalViewMode('descendants')
     if (searchParams.get('focus')) setSearchParams({})
-  }, [searchParams, setSearchParams, setLocalViewMode])
+    if (activeSelectedId && !fullDescendantsLayout.cardLocations?.has(activeSelectedId)) {
+      setSelectedPersonId('')
+    }
+  }, [
+    searchParams,
+    setSearchParams,
+    setLocalViewMode,
+    activeSelectedId,
+    setSelectedPersonId,
+    fullDescendantsLayout.cardLocations,
+  ])
 
   const switchToFocus = useCallback(
     (personId) => {
@@ -353,15 +429,18 @@ export function TreeViewProvider({ children }) {
     setLocalViewMode,
   ])
 
+  const myLinkedPersonId =
+    profile?.person_id && graph.personById.has(profile.person_id) ? profile.person_id : ''
+
   const openRelationFinder = useCallback(
     (personAId = '', personBId = '') => {
       setRelationFinderState({
         open: true,
-        personAId: personAId || activeSelectedId || activeRootId || '',
+        personAId: personAId || activeSelectedId || myLinkedPersonId || activeRootId || '',
         personBId: personBId || '',
       })
     },
-    [activeSelectedId, activeRootId, setRelationFinderState],
+    [activeSelectedId, myLinkedPersonId, activeRootId, setRelationFinderState],
   )
 
   const closeRelationFinder = useCallback(() => {
@@ -372,10 +451,10 @@ export function TreeViewProvider({ children }) {
     (personId = '') => {
       setRelativesDirectoryState({
         open: true,
-        personId: personId || activeSelectedId || activeRootId || '',
+        personId: personId || activeSelectedId || myLinkedPersonId || activeRootId || '',
       })
     },
-    [activeSelectedId, activeRootId, setRelativesDirectoryState],
+    [activeSelectedId, myLinkedPersonId, activeRootId, setRelativesDirectoryState],
   )
 
   const closeRelativesDirectory = useCallback(() => {
@@ -401,6 +480,7 @@ export function TreeViewProvider({ children }) {
       hoveredPersonId,
       lineageTrace,
       layout,
+      outsideTreePeople,
       generationByPersonId,
       livingCount,
       marriedCouplesCount,
@@ -449,6 +529,7 @@ export function TreeViewProvider({ children }) {
       hoveredPersonId,
       lineageTrace,
       layout,
+      outsideTreePeople,
       generationByPersonId,
       livingCount,
       marriedCouplesCount,

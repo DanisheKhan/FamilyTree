@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
@@ -21,6 +21,7 @@ import { getCulturalRelation } from '../../lib/relations/culturalKinship'
 import { computeGenerationDepths, findRelationshipPath } from '../../lib/relations/kinship'
 import { translateBloodLabel, translateStepLabel } from '../i18n/translations'
 import { useLanguage } from '../i18n/useLanguage'
+import { TreeViewContext } from './treeSidebarContext'
 
 function PersonSlotCard({ label, clearAriaLabel, person, generation, isActive, onClick, onClear }) {
   const { isUrdu, t } = useLanguage()
@@ -124,13 +125,17 @@ function RelationFinderBody({
   )
   const [query, setQuery] = useState('')
 
+  const treeCtx = useContext(TreeViewContext)
   const generationMap = useMemo(() => {
+    if (treeCtx?.generationByPersonId && treeCtx.generationByPersonId.size > 0) {
+      return treeCtx.generationByPersonId
+    }
     const dated = [...persons]
       .filter((p) => p.birth_date)
       .sort((a, b) => a.birth_date.localeCompare(b.birth_date))
     const rootId = dated[0]?.id || persons[0]?.id
     return computeGenerationDepths(graph, rootId)
-  }, [persons, graph])
+  }, [treeCtx?.generationByPersonId, persons, graph])
 
   const personA = personAId ? graph.personById.get(personAId) : null
   const personB = personBId ? graph.personById.get(personBId) : null
@@ -334,10 +339,10 @@ function RelationFinderBody({
                 </span>
               </div>
               {culturalRelation ? (
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
                   <span>
-                    <strong className="text-text">{getFullName(personB)}</strong> &rarr;{' '}
-                    <strong className="text-text">{getFullName(personA)}</strong>:
+                    <strong className="text-text">{getFullName(personB)}</strong> is{' '}
+                    <strong className="text-text">{getFullName(personA)}</strong>&apos;s
                   </span>
                   <CulturalRelationBadge relation={culturalRelation} />
                 </div>

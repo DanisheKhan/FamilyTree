@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Search, UserPlus, X } from 'lucide-react'
 import { formatLifespan, getFullName } from '../lib/format'
+import { matchesPersonQuery } from '../lib/relations/validation'
 import { Avatar } from './ui/Avatar'
 
 export function PersonPicker({
@@ -98,18 +99,27 @@ export function PersonPicker({
 
   const selectedPerson = value && value !== '__unknown__' ? graph?.personById.get(value) : null
 
-  const matches = useMemo(() => {
+  const { matches, totalMatches } = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return persons
+    const filtered = persons
       .filter((person) => !excludedSet.has(person.id))
-      .filter((person) => {
-        if (!q) return true
-        const name = getFullName(person).toLowerCase()
-        const nick = (person.nickname || '').toLowerCase()
-        const city = (person.current_city || '').toLowerCase()
-        return name.includes(q) || nick.includes(q) || city.includes(q)
+      .filter((person) => matchesPersonQuery(person, q))
+
+    if (q) {
+      filtered.sort((a, b) => {
+        const aName = getFullName(a).toLowerCase()
+        const bName = getFullName(b).toLowerCase()
+        const aStarts = aName.startsWith(q) ? 0 : 1
+        const bStarts = bName.startsWith(q) ? 0 : 1
+        if (aStarts !== bStarts) return aStarts - bStarts
+        return aName.localeCompare(bName)
       })
-      .slice(0, 40)
+    }
+
+    return {
+      matches: filtered.slice(0, 40),
+      totalMatches: filtered.length,
+    }
   }, [persons, excludedSet, query])
 
   const getParentsSummary = (personId) => {
@@ -200,6 +210,11 @@ export function PersonPicker({
               )
             })
           )}
+          {totalMatches > matches.length ? (
+            <div className="bg-surface-muted/40 px-3.5 py-2 text-center text-[11px] text-text-muted">
+              Showing {matches.length} of {totalMatches} matches — type more to narrow
+            </div>
+          ) : null}
         </div>
 
         {onCreateNew ? (

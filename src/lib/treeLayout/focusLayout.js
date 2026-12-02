@@ -1,4 +1,3 @@
-import { getOtherPartnerId } from '../relations/graph'
 import { computePersonRelatives, getBloodRelationLabel } from '../relations/kinship'
 import { CARD_HEIGHT, CARD_WIDTH, getSpouseGap } from './householdTree'
 
@@ -165,7 +164,7 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
       x2: p2.x,
       y: railY,
       dotX,
-      status: pUnion?.status || 'married',
+      status: pUnion?.status || 'unlinked',
       bloodLabel,
     })
     parentAnchorX = dotX
@@ -210,6 +209,10 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
         .map((item) => gpCards.find((c) => c.key === item.key))
         .filter(Boolean)
 
+      const pairKind = spec.items.some((it) => it.linkKind === 'biological')
+        ? 'biological'
+        : spec.items[0].linkKind || 'biological'
+
       if (placedPair.length === 2) {
         const g1 = placedPair[0]
         const g2 = placedPair[1]
@@ -225,7 +228,7 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
           x2: g2.x,
           y: railY,
           dotX,
-          status: gpUnion?.status || 'married',
+          status: gpUnion?.status || 'unlinked',
           bloodLabel: getBloodRelationLabel(graph, g1.person.id, g2.person.id),
         })
         lines.push({
@@ -233,7 +236,7 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
           fromId: g1.person.id,
           fromPartnerId: g2.person.id,
           toId: spec.parentCard.person.id,
-          kind: spec.items[0].linkKind || 'biological',
+          kind: pairKind,
           x1: dotX,
           y1: railY,
           x2: spec.parentCard.x + CARD_WIDTH / 2,
@@ -254,50 +257,93 @@ export function buildFocusTreeLayout(graph, centerPersonId) {
     }
   }
 
-  // Parent -> Center & Siblings connectors
+  // Parent -> Center & Siblings connectors (only route from the shared parent(s) for half-siblings)
   if (parentCards.length > 0) {
     const middleRowFocusTargets = [...siblingCards, centerCard]
-    const primaryParentKind =
-      rels.parents.find((p) => p.kind !== 'biological')?.kind || 'biological'
+    const parentCardById = new Map(parentCards.map((pc) => [pc.person.id, pc]))
 
     for (const target of middleRowFocusTargets) {
-      lines.push({
-        key: `p-to-${target.person.id}`,
-        fromId: parentCards[0].person.id,
-        fromPartnerId: parentCards[1]?.person.id || null,
-        toId: target.person.id,
-        kind: target.person.id === centerPersonId ? primaryParentKind : 'biological',
-        x1: parentAnchorX,
-        y1: parentAnchorY,
-        x2: target.x + CARD_WIDTH / 2,
-        y2: middleY,
-      })
+      const targetParents = (graph.parentsOf.get(target.person.id) || []).filter((p) =>
+        parentCardById.has(p.parentId),
+      )
+      if (targetParents.length === 0) continue
+
+      const edgeKind = targetParents.some((p) => p.kind === 'biological')
+        ? 'biological'
+        : targetParents[0].kind || 'biological'
+
+      if (targetParents.length >= 2 && parentCards.length === 2) {
+        lines.push({
+          key: `p-to-${target.person.id}`,
+          fromId: parentCards[0].person.id,
+          fromPartnerId: parentCards[1].person.id,
+          toId: target.person.id,
+          kind: edgeKind,
+          x1: parentAnchorX,
+          y1: parentAnchorY,
+          x2: target.x + CARD_WIDTH / 2,
+          y2: middleY,
+        })
+      } else {
+        const sharedParent = parentCardById.get(targetParents[0].parentId)
+        if (!sharedParent) continue
+        lines.push({
+          key: `p-to-${target.person.id}`,
+          fromId: sharedParent.person.id,
+          fromPartnerId: null,
+          toId: target.person.id,
+          kind: targetParents[0].kind || 'biological',
+          x1: sharedParent.x + CARD_WIDTH / 2,
+          y1: parentY + CARD_HEIGHT,
+          x2: target.x + CARD_WIDTH / 2,
+          y2: middleY,
+        })
+      }
     }
   }
 
-  // Children row
+  // Children row (grouped in left-to-right order of center unions so lines never cross)
   if (childY !== null) {
-    const allChildren = (graph.childrenOf.get(centerPersonId) || []).map((c) => ({
-      key: `child-${c.childId}`,
-      person: c.person,
-      linkKind: c.kind || 'biological',
-      roleTag: c.kind !== 'biological' ? c.kind : 'Child',
-    }))
+    const rawChildren = graph.childrenOf.get(centerPersonId) || []
     const centerUnions = unionLines.filter((u) => u.scope === 'center')
+    const orderedChildren = []
+    const usedChildIds = new Set()
+
+    for (const uLine of centerUnions) {
+      for (const c of rawChildren) {
+        if (usedChildIds.has(c.childId)) continue
+        const cParents = graph.parentsOf.get(c.childId) || []
+        if (cParents.some((p) => p.parentId === uLine.partner2Id)) {
+          usedChildIds.add(c.childId)
+          orderedChildren.push({
+            key: `child-${c.childId}`,
+            person: c.person,
+            linkKind: c.kind || 'biological',
+            roleTag: c.kind !== 'biological' ? c.kind : 'Child',
+            matchedUnionLine: uLine,
+          })
+        }
+      }
+    }
+
+    for (const c of rawChildren) {
+      if (usedChildIds.has(c.childId)) continue
+      usedChildIds.add(c.childId)
+      orderedChildren.push({
+        key: `child-${c.childId}`,
+        person: c.person,
+        linkKind: c.kind || 'biological',
+        roleTag: c.kind !== 'biological' ? c.kind : 'Child',
+        matchedUnionLine: null,
+      })
+    }
+
     const childrenCenterX = centerUnions.length === 1 ? centerUnions[0].dotX : centerX
-    const childCards = layoutRowCentered(allChildren, childY, childrenCenterX)
+    const childCards = layoutRowCentered(orderedChildren, childY, childrenCenterX)
     cards.push(...childCards)
 
     for (const cCard of childCards) {
-      const childParents = graph.parentsOf.get(cCard.person.id) || []
-      const matchedUnionLine = centerUnions.find((uLine) => {
-        const union = (graph.unionsOf.get(centerPersonId) || []).find(
-          (u) => `union-${u.id}` === uLine.key,
-        )
-        if (!union) return false
-        const otherId = getOtherPartnerId(union, centerPersonId)
-        return childParents.some((p) => p.parentId === otherId)
-      })
+      const matchedUnionLine = cCard.matchedUnionLine
       lines.push({
         key: `c-${cCard.person.id}`,
         fromId: centerPersonId,

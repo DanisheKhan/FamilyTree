@@ -64,22 +64,102 @@ function classifySteps(steps, viewer, target, graph, fallbackBloodLabel) {
 
   if (codes === 'P>C') {
     const cmp = compareBirthDates(target, viewer)
+    const linkKindA = steps[0]?.linkKind
+    const linkKindB = steps[1]?.linkKind
+    const nonBioKind =
+      linkKindA && linkKindA !== 'biological'
+        ? linkKindA
+        : linkKindB && linkKindB !== 'biological'
+          ? linkKindB
+          : null
+
+    let prefixEn = ''
+    let prefixHi = ''
+    let prefixUr = ''
+    if (nonBioKind === 'adopted') {
+      prefixEn = 'Adopted '
+      prefixHi = 'दत्तक '
+      prefixUr = 'متبنیٰ '
+    } else if (nonBioKind === 'step') {
+      prefixEn = 'Step-'
+      prefixHi = 'सौतेले '
+      prefixUr = 'سوتیلے '
+    } else if (nonBioKind === 'foster') {
+      prefixEn = 'Foster '
+      prefixHi = 'पालक '
+      prefixUr = 'پرورش کردہ '
+    } else {
+      const viewerBioParents = (graph.parentsOf.get(viewer?.id) || []).filter((p) => p.kind === 'biological')
+      const targetBioParents = (graph.parentsOf.get(target?.id) || []).filter((p) => p.kind === 'biological')
+      const sharedBioParents = viewerBioParents.filter((vp) =>
+        targetBioParents.some((tp) => tp.parentId === vp.parentId),
+      )
+      if (
+        sharedBioParents.length === 1 &&
+        (viewerBioParents.length > 1 || targetBioParents.length > 1)
+      ) {
+        prefixEn = 'Half-'
+      }
+    }
+
     if (isFemale) {
       if (cmp === -1) {
-        return makeRelation('baji', 'immediate', 'Baji / Didi', 'Older Sister', 'बाजी', 'باجی')
+        return makeRelation(
+          'baji',
+          'immediate',
+          'Baji / Didi',
+          `${prefixEn}Older Sister`,
+          `${prefixHi}बाजी`,
+          `${prefixUr}باجی`,
+        )
       }
       if (cmp === 1) {
-        return makeRelation('behen', 'immediate', 'Behen', 'Younger Sister', 'बहन', 'بہن')
+        return makeRelation(
+          'behen',
+          'immediate',
+          'Behen',
+          `${prefixEn}Younger Sister`,
+          `${prefixHi}बहन`,
+          `${prefixUr}بہن`,
+        )
       }
-      return makeRelation('behen', 'immediate', 'Behen', 'Sister', 'बहन', 'بہن')
+      return makeRelation(
+        'behen',
+        'immediate',
+        'Behen',
+        `${prefixEn}Sister`,
+        `${prefixHi}बहन`,
+        `${prefixUr}بہن`,
+      )
     }
     if (cmp === -1) {
-      return makeRelation('bade_bhai', 'immediate', 'Bade Bhai', 'Older Brother', 'बड़े भाई', 'بڑے بھائی')
+      return makeRelation(
+        'bade_bhai',
+        'immediate',
+        'Bade Bhai',
+        `${prefixEn}Older Brother`,
+        `${prefixHi}बड़े भाई`,
+        `${prefixUr}بڑے بھائی`,
+      )
     }
     if (cmp === 1) {
-      return makeRelation('chhote_bhai', 'immediate', 'Bhai', 'Younger Brother', 'भाई', 'بھائی')
+      return makeRelation(
+        'chhote_bhai',
+        'immediate',
+        'Bhai',
+        `${prefixEn}Younger Brother`,
+        `${prefixHi}भाई`,
+        `${prefixUr}بھائی`,
+      )
     }
-    return makeRelation('bhai', 'immediate', 'Bhai', 'Brother', 'भाई', 'بھائی')
+    return makeRelation(
+      'bhai',
+      'immediate',
+      'Bhai',
+      `${prefixEn}Brother`,
+      `${prefixHi}भाई`,
+      `${prefixUr}بھائی`,
+    )
   }
 
   if (codes === 'C>C') {
@@ -242,6 +322,87 @@ function classifySteps(steps, viewer, target, graph, fallbackBloodLabel) {
       : makeRelation('samdhi', 'inLaws', 'Samdhi', "Child's Father-in-Law", 'समधी', 'سمدھی')
   }
 
+  // Step-parent & Step-child inferred via spouse union when no direct parent_child link exists
+  if (codes === 'P>S') {
+    return isFemale
+      ? makeRelation('sauteli_ammi', 'immediate', 'Sauteli Ammi', 'Step-Mother', 'सौतेली माँ', 'سوتیلی ماں')
+      : makeRelation('sautele_abbu', 'immediate', 'Sautele Abbu', 'Step-Father', 'सौतेले पिता', 'سوتیلے والد')
+  }
+
+  if (codes === 'S>C') {
+    return isFemale
+      ? makeRelation('sauteli_beti', 'immediate', 'Sauteli Beti', 'Step-Daughter', 'सौतेली बेटी', 'سوتیلی بیٹی')
+      : makeRelation('sautela_beta', 'immediate', 'Sautela Beta', 'Step-Son', 'सौतेला बेटा', 'سوتیلا بیٹا')
+  }
+
+  // 4 steps: Co-siblings-in-law (Spouse's sibling's spouse)
+  if (codes === 'S>P>C>S') {
+    const spouse = steps[0].toPerson
+    const spouseSibling = steps[2].toPerson
+    if (spouse?.gender === 'female') {
+      if (spouseSibling?.gender === 'female') {
+        return makeRelation('sadhu_humzulf', 'inLaws', 'Sadhu / Humzulf', "Wife's Sister's Husband", 'साढू / हमज़ुल्फ़', 'ہم زلف')
+      }
+      return makeRelation('salhaj', 'inLaws', 'Salhaj', "Wife's Brother's Wife", 'सलहज', 'سلہج')
+    }
+    if (spouseSibling?.gender === 'female') {
+      return makeRelation('nandoi', 'inLaws', 'Nandoi', "Husband's Sister's Husband", 'ननदोई', 'نندوئی')
+    }
+    const cmp = compareBirthDates(spouseSibling, spouse)
+    if (cmp === -1) {
+      return makeRelation('jethani', 'inLaws', 'Jethani', "Husband's Older Brother's Wife", 'जेठानी', 'جیٹھانی')
+    }
+    return makeRelation('devrani', 'inLaws', 'Devrani', "Husband's Brother's Wife", 'देवरानी', 'دیورانی')
+  }
+
+  // Grandchild's spouse, Niece/Nephew's spouse, Cousin's spouse
+  if (codes === 'C>C>S') {
+    return isFemale
+      ? makeRelation('poti_bahu', 'inLaws', 'Bahu (Grandchild)', "Grandson's Wife", 'पोते / नवासे की बहू', 'پوتے / نواسے کی بیوی')
+      : makeRelation('poti_damad', 'inLaws', 'Damad (Grandchild)', "Granddaughter's Husband", 'पोती / नवासी के दामाद', 'پوتی / نواسی کے شوہر')
+  }
+
+  if (codes === 'P>C>C>S') {
+    return isFemale
+      ? makeRelation('bhatija_bahu', 'inLaws', 'Bahu (Niece/Nephew)', "Nephew's Wife", 'भतीजे / भांजे की बहू', 'بھتیجے / بھانجے کی بیوی')
+      : makeRelation('bhatiji_damad', 'inLaws', 'Damad (Niece/Nephew)', "Niece's Husband", 'भतीजी / भांजी के दामाद', 'بھتیجی / بھانجی کے شوہر')
+  }
+
+  if (codes === 'P>P>C>C>S') {
+    return isFemale
+      ? makeRelation('cousin_bhabhi', 'inLaws', 'Bhabhi (Cousin)', "Cousin's Wife", 'कज़िन भाभी', 'کزن بھابھی')
+      : makeRelation('cousin_behnoi', 'inLaws', 'Behnoi (Cousin)', "Cousin's Husband", 'कज़िन जीजा / बहनोई', 'کزن بہنوئی')
+  }
+
+  // Pure direct ancestors / descendants of 4+ generations
+  if (/^P(>P)+$/.test(codes)) {
+    const depth = steps.length
+    const prefix = 'Great-'.repeat(Math.max(0, depth - 2))
+    const enLabel = `${prefix}${isFemale ? 'Grandmother' : 'Grandfather'}`
+    return makeRelation(
+      'direct_ancestor',
+      'grandparents',
+      isFemale ? 'Buzurg (Dadi/Nani)' : 'Buzurg (Dada/Nana)',
+      enLabel,
+      isFemale ? `${depth} पीढ़ी पूर्वज (दादी/नानी)` : `${depth} पीढ़ी पूर्वज (दादा/नाना)`,
+      isFemale ? `${depth} پشت بزرگ (دادی/نانی)` : `${depth} پشت بزرگ (دادا/نانا)`,
+    )
+  }
+
+  if (/^C(>C)+$/.test(codes)) {
+    const depth = steps.length
+    const prefix = 'Great-'.repeat(Math.max(0, depth - 2))
+    const enLabel = `${prefix}${isFemale ? 'Granddaughter' : 'Grandson'}`
+    return makeRelation(
+      'direct_descendant',
+      'descendants',
+      isFemale ? 'Nasl (Poti/Nawasi)' : 'Nasl (Pota/Nawasa)',
+      enLabel,
+      isFemale ? `${depth} पीढ़ी वंशज (पोती/नवासी)` : `${depth} पीढ़ी वंशज (पोता/नवासा)`,
+      isFemale ? `${depth} پشت اولاد (پوتی/نواسی)` : `${depth} پشت اولاد (پوتا/نواسا)`,
+    )
+  }
+
   if (fallbackBloodLabel) {
     return makeRelation(
       'blood_relative',
@@ -263,6 +424,8 @@ function classifySteps(steps, viewer, target, graph, fallbackBloodLabel) {
   )
 }
 
+const relativesListCache = new WeakMap()
+
 /**
  * Computes canonical shortest relationship chains from `viewerId` to every
  * reachable member in the family graph, prioritizing direct blood chains over
@@ -272,12 +435,20 @@ export function listPersonRelativesWithRelations(graph, viewerId) {
   const viewer = graph?.personById?.get(viewerId)
   if (!viewer) return []
 
+  let graphCache = relativesListCache.get(graph)
+  if (!graphCache) {
+    graphCache = new Map()
+    relativesListCache.set(graph, graphCache)
+  }
+  if (graphCache.has(viewerId)) {
+    return graphCache.get(viewerId)
+  }
+
   // BFS collecting shortest P/C/S chains. Prioritize blood moves (P/C) before spouse moves (S)
-  // and prevent multiple spouse hops back-to-back or >1 spouse hop before reaching blood ties.
+  // and active/widowed unions before divorced/separated unions.
   const bestByPersonId = new Map()
   const queue = [{ id: viewerId, steps: [], score: 0 }]
 
-  // Dijkstra-like priority queue using simple sorted array (graphs have tens/hundreds of nodes)
   while (queue.length > 0) {
     queue.sort((a, b) => a.score - b.score || a.steps.length - b.steps.length)
     const current = queue.shift()
@@ -290,7 +461,7 @@ export function listPersonRelativesWithRelations(graph, viewerId) {
       bestByPersonId.set(current.id, current)
     }
 
-    if (current.steps.length >= 6) continue
+    if (current.steps.length >= 12) continue
 
     const neighbors = []
     for (const p of graph.parentsOf.get(current.id) || []) {
@@ -299,7 +470,7 @@ export function listPersonRelativesWithRelations(graph, viewerId) {
         kind: 'P',
         linkKind: p.kind,
         toPerson: p.person,
-        stepScore: 10,
+        stepScore: p.kind === 'biological' ? 10 : 12,
       })
     }
     for (const c of graph.childrenOf.get(current.id) || []) {
@@ -308,18 +479,19 @@ export function listPersonRelativesWithRelations(graph, viewerId) {
         kind: 'C',
         linkKind: c.kind,
         toPerson: c.person,
-        stepScore: 10,
+        stepScore: c.kind === 'biological' ? 10 : 12,
       })
     }
     for (const sp of graph.spousesOf.get(current.id) || []) {
       // Avoid S -> S loops across multiple marriages
       if (current.steps[current.steps.length - 1]?.kind === 'S') continue
+      const isEndedSplit = sp.union?.status === 'divorced' || sp.union?.status === 'separated'
       neighbors.push({
         id: sp.spouseId,
         kind: 'S',
         unionStatus: sp.union?.status,
         toPerson: sp.person,
-        stepScore: 11,
+        stepScore: isEndedSplit ? 28 : 11,
       })
     }
 
@@ -372,6 +544,7 @@ export function listPersonRelativesWithRelations(graph, viewerId) {
     return getFullName(a.person).localeCompare(getFullName(b.person))
   })
 
+  graphCache.set(viewerId, results)
   return results
 }
 
