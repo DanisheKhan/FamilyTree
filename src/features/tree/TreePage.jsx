@@ -10,6 +10,7 @@ import {
   AddSiblingModal,
   SpouseUnionModal,
 } from '../links/RelationshipModals'
+import { PersonPhotoModal } from '../people/PersonPhotoModal'
 import { SidePanel } from './SidePanel'
 import { TreeCanvas } from './TreeCanvas'
 import { useTreeView } from './treeSidebarContext'
@@ -98,7 +99,6 @@ export function TreePage() {
     layout,
     generationByPersonId,
     generationsCount,
-    zoomScale,
     collapsedIds,
     maxDepth,
     selectedPerson,
@@ -115,13 +115,12 @@ export function TreePage() {
     handleSelectCard,
     handleDoubleClickCard,
     registerControls,
-    handleScaleChange,
     openRelationFinder,
+    openGuide,
   } = useTreeView()
 
   const [relModal, setRelModal] = useState(null)
 
-  // Esc clears inspector selection
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && !relModal && activeSelectedId) {
@@ -161,8 +160,7 @@ export function TreePage() {
             selectedPerson ? 'lg:pr-[376px]' : ''
           }`}
         >
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface/95 p-1.5 shadow-sm backdrop-blur-xs sm:flex-nowrap">
-            {/* Mode Segmented Toggle */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface p-1.5 shadow-sm sm:flex-nowrap">
             <div className="grid h-8 shrink-0 grid-cols-2 items-center rounded-xl border border-border/80 bg-surface-muted/75 p-0.5">
               <button
                 type="button"
@@ -188,7 +186,6 @@ export function TreePage() {
               </button>
             </div>
 
-            {/* Searchable Root / Focus Picker */}
             <div className="w-44 shrink-0 sm:w-48">
               <PersonPicker
                 compact
@@ -209,7 +206,6 @@ export function TreePage() {
               />
             </div>
 
-            {/* Custom Styled Generation Depth Menu */}
             {viewMode === 'descendants' && generationsCount > 2 ? (
               <DepthSelector
                 generationsCount={generationsCount}
@@ -218,7 +214,6 @@ export function TreePage() {
               />
             ) : null}
 
-            {/* Quick Expand / Reset Actions */}
             {collapsedIds.size > 0 || maxDepth !== null ? (
               <button
                 type="button"
@@ -267,7 +262,6 @@ export function TreePage() {
             highlightedPersonId={highlightedPersonId}
             lineageTrace={lineageTrace}
             generationByPersonId={generationByPersonId}
-            zoomScale={zoomScale}
             canEdit={canEdit}
             hasInspectorOpen={Boolean(selectedPerson)}
             onSelectCard={handleSelectCard}
@@ -275,18 +269,17 @@ export function TreePage() {
             onHoverPerson={setHoveredPersonId}
             onFocusPerson={(pid) => switchToFocus(pid)}
             onOpenProfile={(pid) => navigate(`/people/${pid}`)}
-            onQuickAdd={(pid) => {
-              setRelModal({ type: 'child', personId: pid })
-            }}
+            onOpenPhoto={(pid) => setRelModal({ type: 'photo', personId: pid })}
+            onQuickAdd={(pid) => setRelModal({ type: 'child', personId: pid })}
             onToggleCollapseHost={toggleCollapseHost}
             onClearSelection={() => {
               if (activeSelectedId) selectPerson('')
             }}
-            onScaleChange={handleScaleChange}
+            onOpenGuide={openGuide}
             registerControls={registerControls}
           />
 
-          {/* Slide-over Inspector Drawer (Right overlay on Desktop, Bottom Sheet on Mobile) */}
+          {/* Slide-over Inspector Drawer */}
           {selectedPerson ? (
             <div className="fixed inset-x-0 bottom-0 z-30 h-[62vh] max-h-[540px] lg:absolute lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:max-h-none lg:w-[360px]">
               <SidePanel
@@ -304,13 +297,14 @@ export function TreePage() {
                 onBackToDescendants={switchToDescendants}
                 onCompareRelation={(pid) => openRelationFinder(pid)}
                 onOpenRelModal={(type) => setRelModal({ type, personId: selectedPerson.id })}
+                onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
               />
             </div>
           ) : null}
         </div>
       )}
 
-      {/* Inline Relationship Modals accessible directly from the Tree */}
+      {/* Inline Relationship & Portrait Photo Modals */}
       {modalTargetPerson ? (
         <>
           <AddParentModal
@@ -344,6 +338,12 @@ export function TreePage() {
             person={modalTargetPerson}
             persons={persons}
             graph={graph}
+          />
+          <PersonPhotoModal
+            key={`photo-${modalTargetPerson.id}`}
+            open={relModal?.type === 'photo'}
+            onClose={() => setRelModal(null)}
+            person={modalTargetPerson}
           />
         </>
       ) : null}

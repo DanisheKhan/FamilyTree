@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeftRight,
+  Camera,
   Crosshair,
   ExternalLink,
   GitFork,
@@ -48,6 +49,7 @@ export function SidePanel({
   onSelectPerson,
   onCompareRelation,
   onOpenRelModal,
+  onOpenPhotoModal,
 }) {
   const [activeTab, setActiveTab] = useState('overview')
 
@@ -74,7 +76,20 @@ export function SidePanel({
       {/* Header */}
       <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 pt-3 pb-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar person={person} size="md" showStatusDot />
+          <div className="relative shrink-0">
+            <Avatar person={person} size="md" showStatusDot />
+            {canEdit && onOpenPhotoModal ? (
+              <button
+                type="button"
+                onClick={() => onOpenPhotoModal(person.id)}
+                title="Upload or change photo"
+                aria-label={`Upload photo for ${getFullName(person)}`}
+                className="absolute -right-1 -top-1 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted shadow-xs transition-colors hover:border-primary hover:text-primary"
+              >
+                <Camera className="h-2.5 w-2.5" />
+              </button>
+            ) : null}
+          </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h3 className="truncate text-base font-semibold text-text">{getFullName(person)}</h3>

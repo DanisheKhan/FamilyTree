@@ -27,9 +27,9 @@ export function TreeViewProvider({ children }) {
   const [selectedPersonId, setSelectedPersonId] = useState(undefined)
   const [highlightedPersonId, setHighlightedPersonId] = useState('')
   const [hoveredPersonId, setHoveredPersonId] = useState('')
-  const [zoomScale, setZoomScale] = useState(0.85)
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
   const [maxDepth, setMaxDepth] = useState(null)
+  const [guideOpen, setGuideOpen] = useState(false)
   const [relationFinderState, setRelationFinderState] = useState({
     open: false,
     personAId: '',
@@ -61,13 +61,6 @@ export function TreeViewProvider({ children }) {
   const registerControls = useCallback((controls) => {
     controlsRef.current = controls
   }, [])
-
-  const handleScaleChange = useCallback(
-    (nextScale) => {
-      setZoomScale((prev) => (Math.abs(prev - nextScale) > 0.005 ? nextScale : prev))
-    },
-    [setZoomScale],
-  )
 
   const pulseHighlight = useCallback(
     (personId) => {
@@ -132,7 +125,6 @@ export function TreeViewProvider({ children }) {
     return cities.size
   }, [persons])
 
-  // Active lineage trace: highlights direct parents, spouses, and children of hovered or selected person
   const lineageTrace = useMemo(() => {
     const targetId = hoveredPersonId || activeSelectedId
     if (!targetId || !graph.personById.has(targetId)) {
@@ -303,6 +295,9 @@ export function TreeViewProvider({ children }) {
     setRelationFinderState((prev) => ({ ...prev, open: false }))
   }, [setRelationFinderState])
 
+  const openGuide = useCallback(() => setGuideOpen(true), [setGuideOpen])
+  const closeGuide = useCallback(() => setGuideOpen(false), [setGuideOpen])
+
   const value = useMemo(
     () => ({
       persons,
@@ -324,9 +319,9 @@ export function TreeViewProvider({ children }) {
       marriedCouplesCount,
       generationsCount,
       citiesCount,
-      zoomScale,
       collapsedIds,
       maxDepth,
+      guideOpen,
       relationFinderState,
       selectedPerson: activeSelectedId ? graph.personById.get(activeSelectedId) : null,
       setRootPersonId,
@@ -343,9 +338,10 @@ export function TreeViewProvider({ children }) {
       handleDoubleClickCard,
       handleJumpSearch,
       registerControls,
-      handleScaleChange,
       openRelationFinder,
       closeRelationFinder,
+      openGuide,
+      closeGuide,
     }),
     [
       persons,
@@ -367,9 +363,9 @@ export function TreeViewProvider({ children }) {
       marriedCouplesCount,
       generationsCount,
       citiesCount,
-      zoomScale,
       collapsedIds,
       maxDepth,
+      guideOpen,
       relationFinderState,
       setRootPersonId,
       handleHoverPerson,
@@ -385,9 +381,10 @@ export function TreeViewProvider({ children }) {
       handleDoubleClickCard,
       handleJumpSearch,
       registerControls,
-      handleScaleChange,
       openRelationFinder,
       closeRelationFinder,
+      openGuide,
+      closeGuide,
     ],
   )
 

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Calendar,
+  Camera,
   GitFork,
   Heart,
   Pencil,
@@ -35,6 +36,7 @@ import {
 import { useLinkMutations } from '../links/useLinkMutations'
 import { useTreeView } from '../tree/treeSidebarContext'
 import { useUnionMutations } from '../unions/useUnionMutations'
+import { PersonPhotoModal } from './PersonPhotoModal'
 import { useFamilyData } from './useFamilyData'
 
 function RelativeLinkRow({ person, badge, subtext, action }) {
@@ -231,7 +233,20 @@ export function PersonProfilePage() {
       <Card className="p-6">
         <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
           <div className="flex items-start gap-4">
-            <Avatar person={person} size="lg" showStatusDot />
+            <div className="relative shrink-0">
+              <Avatar person={person} size="lg" showStatusDot />
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => setModalState({ type: 'photo' })}
+                  title="Upload or change photo"
+                  aria-label={`Upload photo for ${getFullName(person)}`}
+                  className="absolute -right-1.5 -top-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted shadow-xs transition-colors hover:border-primary hover:text-primary"
+                >
+                  <Camera className="h-3 w-3" />
+                </button>
+              ) : null}
+            </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={person.is_living ? 'living' : 'deceased'}>
@@ -592,6 +607,13 @@ export function PersonProfilePage() {
         person={person}
         persons={persons}
         graph={graph}
+      />
+
+      <PersonPhotoModal
+        key={`photo-${person.id}`}
+        open={modalState?.type === 'photo'}
+        onClose={() => setModalState(null)}
+        person={person}
       />
 
       <ConfirmDialog

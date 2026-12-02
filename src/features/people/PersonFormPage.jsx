@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { AlertTriangle, ArrowLeft, ChevronDown, Save, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronDown, ImagePlus, Save, Trash2 } from 'lucide-react'
 import { PersonPicker } from '../../components/PersonPicker'
+import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Field, Input, Select, Textarea } from '../../components/ui/FormFields'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/useToast'
 import { getFullName, getYearFromDate } from '../../lib/format'
+import { removePersonPhoto, uploadPersonPhoto } from '../../lib/storage'
 import { useSession } from '../auth/useSession'
 import { useLinkMutations } from '../links/useLinkMutations'
 import { useUnionMutations } from '../unions/useUnionMutations'
@@ -95,6 +97,10 @@ export function PersonFormPage() {
   const [parentKind, setParentKind] = useState('biological')
   const [spouseId, setSpouseId] = useState('')
   const [unionStatus, setUnionStatus] = useState('married')
+  const [photoFile, setPhotoFile] = useState(null)
+  const [photoPreview, setPhotoPreview] = useState('')
+  const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false)
+  const photoInputRef = useRef(null)
 
   const {
     register,
@@ -198,11 +204,31 @@ export function PersonFormPage() {
   async function savePayload(payload) {
     try {
       if (isEditing) {
-        const updated = await updatePerson.mutateAsync({ id, values: payload })
+        let nextPhotoPath = existingPerson?.photo_path || null
+        if (removeExistingPhoto) {
+          nextPhotoPath = null
+        }
+        if (photoFile) {
+          nextPhotoPath = await uploadPersonPhoto(id, photoFile)
+        }
+        const updated = await updatePerson.mutateAsync({
+          id,
+          values: { ...payload, photo_path: nextPhotoPath },
+        })
+        if ((removeExistingPhoto || photoFile) && existingPerson?.photo_path && existingPerson.photo_path !== nextPhotoPath) {
+          removePersonPhoto(existingPerson.photo_path).catch(() => {})
+        }
         toast({ title: 'Person updated', description: getFullName(updated) })
         navigate(`/people/${updated.id}`)
       } else {
         const created = await createPerson.mutateAsync(payload)
+        if (photoFile) {
+          const uploadedPath = await uploadPersonPhoto(created.id, photoFile)
+          await updatePerson.mutateAsync({
+            id: created.id,
+            values: { photo_path: uploadedPath },
+          })
+        }
         const parentIds = [parent1Id, parent2Id].filter((pid, idx, arr) => pid && arr.indexOf(pid) === idx)
         for (const pid of parentIds) {
           await addParentChildLink.mutateAsync({
@@ -315,6 +341,78 @@ export function PersonFormPage() {
 
       <Card className="p-6 lg:p-8">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+          {/* Portrait Upload Section */}
+          <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface-muted/35 p-4">
+            {photoPreview ? (
+              <img
+                src={photoPreview}
+                alt="Portrait preview"
+                className="h-16 w-16 rounded-2xl border border-border object-cover shadow-xs"
+              />
+            ) : removeExistingPhoto ? (
+              <Avatar
+                person={existingPerson ? { ...existingPerson, photo_path: null } : null}
+                name={existingPerson ? getFullName(existingPerson) : 'New'}
+                size="xl"
+              />
+            ) : (
+              <Avatar
+                person={existingPerson}
+                name={existingPerson ? getFullName(existingPerson) : 'KF'}
+                size="xl"
+              />
+            )}
+
+            <div className="min-w-0 flex-1">
+              <p className="eyebrow">PORTRAIT PHOTO</p>
+              <p className="mt-0.5 text-xs text-text-muted">
+                Upload an ancestor or family portrait (JPG, PNG, WebP, or GIF up to 5 MB).
+              </p>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  if (photoPreview) URL.revokeObjectURL(photoPreview)
+                  setPhotoFile(file)
+                  setPhotoPreview(URL.createObjectURL(file))
+                  setRemoveExistingPhoto(false)
+                }}
+                className="hidden"
+              />
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => photoInputRef.current?.click()}
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>{photoFile || (existingPerson?.photo_path && !removeExistingPhoto) ? 'Change Photo' : 'Upload Photo'}</span>
+                </Button>
+                {(photoFile || (existingPerson?.photo_path && !removeExistingPhoto)) ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (photoPreview) URL.revokeObjectURL(photoPreview)
+                      setPhotoFile(null)
+                      setPhotoPreview('')
+                      setRemoveExistingPhoto(true)
+                    }}
+                    className="text-danger hover:bg-danger/10 hover:text-danger"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Remove</span>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             <Field label="First name" htmlFor="first_name" required error={errors.first_name?.message}>
               <Input id="first_name" placeholder="e.g. Farhan" {...register('first_name')} />

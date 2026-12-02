@@ -3,17 +3,17 @@ import { getFullName } from '../format'
 import { getOtherPartnerId } from '../relations/graph'
 import { getBloodRelationLabel } from '../relations/kinship'
 
-export const CARD_WIDTH = 216
-export const CARD_HEIGHT = 78
-export const SPOUSE_GAP = 48
-export const SPOUSE_GAP_WITH_PILL = 128
-export const ROW_HEIGHT = 170
-export const SIBLING_SEPARATION = 24
-export const SUBTREE_SEPARATION = 42
+export const CARD_WIDTH = 228
+export const CARD_HEIGHT = 82
+export const SPOUSE_GAP = 54
+export const SPOUSE_GAP_WITH_PILL = 136
+export const ROW_HEIGHT = 178
+export const SIBLING_SEPARATION = 26
+export const SUBTREE_SEPARATION = 44
 
 export function getSpouseGap(bloodLabel) {
   if (!bloodLabel) return SPOUSE_GAP
-  return Math.max(SPOUSE_GAP_WITH_PILL, Math.ceil(bloodLabel.length * 6.4 + 38))
+  return Math.max(SPOUSE_GAP_WITH_PILL, Math.ceil(bloodLabel.length * 6.5 + 42))
 }
 
 function collectSubtreeIds(graph, rootId) {

@@ -1,16 +1,29 @@
-import { getInitials } from '../../lib/format'
+import { useState } from 'react'
+import { getFullName, getInitials } from '../../lib/format'
+import { getPersonPhotoUrl } from '../../lib/storage'
 
-export function Avatar({ person, name, size = 'md', showStatusDot = false, className = '' }) {
-  const label = name || (person ? `${person.first_name} ${person.last_name}` : '?')
+export function Avatar({
+  person,
+  name,
+  size = 'md',
+  showStatusDot = false,
+  className = '',
+}) {
+  const label = name || (person ? getFullName(person) : '?')
   const initials = getInitials(label)
   const isFemale = person?.gender === 'female'
   const isDeceased = person && person.is_living === false
+  const photoUrl = getPersonPhotoUrl(person?.photo_path)
+  const [failedUrl, setFailedUrl] = useState('')
+
+  const showImage = Boolean(photoUrl && failedUrl !== photoUrl)
 
   const sizes = {
     xs: 'h-7 w-7 text-[11px]',
     sm: 'h-8 w-8 text-xs',
     md: 'h-10 w-10 text-xs',
     lg: 'h-14 w-14 text-base',
+    xl: 'h-16 w-16 text-lg',
   }
 
   const paletteStyle = isDeceased
@@ -25,13 +38,22 @@ export function Avatar({ person, name, size = 'md', showStatusDot = false, class
 
   return (
     <div
-      style={paletteStyle}
+      style={showImage ? undefined : paletteStyle}
       className={`relative inline-flex shrink-0 items-center justify-center rounded-xl border border-border/80 font-mono font-semibold ${
         sizes[size] || sizes.md
       } ${className}`}
-      aria-hidden="true"
+      aria-hidden={!showImage}
     >
-      {initials}
+      {showImage ? (
+        <img
+          src={photoUrl}
+          alt={label}
+          onError={() => setFailedUrl(photoUrl)}
+          className="h-full w-full rounded-[11px] object-cover"
+        />
+      ) : (
+        initials
+      )}
       {showStatusDot && person ? (
         <span
           className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface ${

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Info, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react'
+import { BookOpen, Info, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { buildRoundedStepPath, buildTopArchPath } from '../../lib/treeLayout/connectorPath'
 import { CARD_HEIGHT, ROW_HEIGHT } from '../../lib/treeLayout/householdTree'
@@ -9,7 +9,7 @@ export const TREE_MIN_SCALE = 0.2
 export const TREE_MAX_SCALE = 2.5
 
 function getZoomTier(scale) {
-  if (scale < 0.56) return 'compact'
+  if (scale < 0.54) return 'compact'
   if (scale > 0.92) return 'detailed'
   return 'standard'
 }
@@ -47,14 +47,16 @@ function UnionPill({ x, y, label }) {
   if (!label) return null
   return (
     <div
+      title={`Blood relation: ${label}`}
       style={{
         left: `${x}px`,
-        top: `${y - 17}px`,
+        top: `${y - 18}px`,
         transform: 'translate(-50%, -50%)',
       }}
-      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-full border border-border bg-surface/95 px-2.5 py-0.5 text-[10px] font-semibold text-primary shadow-xs ring-2 ring-bg"
+      className="pointer-events-none absolute z-10 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2.5 py-0.5 text-[10px] font-semibold text-[#8A5A00] shadow-xs ring-2 ring-bg"
     >
-      {label}
+      <span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true" />
+      <span>{label}</span>
     </div>
   )
 }
@@ -68,7 +70,7 @@ function LinkKindBadge({ x, y, kind }) {
         top: `${y - 16}px`,
         transform: 'translate(-50%, -50%)',
       }}
-      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-full border border-warning/35 bg-surface/95 px-2 py-0 text-[9.5px] font-semibold capitalize text-warning shadow-xs ring-2 ring-bg"
+      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2 py-0 text-[9.5px] font-semibold capitalize text-[#8A5A00] shadow-xs ring-2 ring-bg"
     >
       {kind}
     </div>
@@ -80,14 +82,14 @@ function UnionMarker({ x, y, status, isActive }) {
   if (status === 'divorced' || status === 'separated') {
     return (
       <g>
-        <circle cx={x} cy={y} r={7} fill="var(--bg)" />
+        <circle cx={x} cy={y} r={7.5} fill="var(--bg)" />
         <line
           x1={x - 3}
           y1={y + 4}
           x2={x + 1}
           y2={y - 4}
           stroke={strokeColor}
-          strokeWidth={1.75}
+          strokeWidth={1.85}
           strokeLinecap="round"
         />
         <line
@@ -96,7 +98,7 @@ function UnionMarker({ x, y, status, isActive }) {
           x2={x + 4}
           y2={y - 4}
           stroke={strokeColor}
-          strokeWidth={1.75}
+          strokeWidth={1.85}
           strokeLinecap="round"
         />
       </g>
@@ -105,26 +107,29 @@ function UnionMarker({ x, y, status, isActive }) {
   if (status === 'widowed') {
     return (
       <rect
-        x={x - 4}
-        y={y - 4}
-        width={8}
-        height={8}
+        x={x - 4.5}
+        y={y - 4.5}
+        width={9}
+        height={9}
         transform={`rotate(45 ${x} ${y})`}
         fill="var(--surface)"
-        stroke={strokeColor}
-        strokeWidth={1.75}
+        stroke={isActive ? 'var(--tree-line-active)' : 'var(--tree-line-strong)'}
+        strokeWidth={1.85}
       />
     )
   }
   return (
-    <circle
-      cx={x}
-      cy={y}
-      r={4.5}
-      fill="var(--surface)"
-      stroke={strokeColor}
-      strokeWidth={2}
-    />
+    <g>
+      <circle
+        cx={x}
+        cy={y}
+        r={5}
+        fill="var(--surface)"
+        stroke={strokeColor}
+        strokeWidth={2}
+      />
+      <circle cx={x} cy={y} r={2} fill="var(--accent)" />
+    </g>
   )
 }
 
@@ -165,7 +170,13 @@ function TreeMinimap({ layout, transformState, containerSize, onPanToCanvasPoint
               width={card.width}
               height={card.height}
               rx={16}
-              fill={card.isCenter ? 'var(--primary)' : card.person.gender === 'female' ? 'var(--female-bar)' : 'var(--male-bar)'}
+              fill={
+                card.isCenter
+                  ? 'var(--primary)'
+                  : card.person.gender === 'female'
+                    ? 'var(--female-bar)'
+                    : 'var(--male-bar)'
+              }
               opacity={card.isLinkedDuplicate ? 0.45 : 0.78}
             />
           ))}
@@ -187,39 +198,111 @@ function TreeMinimap({ layout, transformState, containerSize, onPanToCanvasPoint
   )
 }
 
-function TreeLegendPopover({ onClose }) {
+function TreeLegendPopover({ onClose, onOpenFullGuide }) {
   return (
-    <div className="mb-2 w-72 rounded-2xl border border-border bg-surface/98 p-3.5 text-xs shadow-lg backdrop-blur-xs">
-      <div className="flex items-center justify-between border-b border-border pb-2">
-        <span className="eyebrow">TREE LEGEND</span>
-        <button
-          type="button"
-          onClick={onClose}
-          className="cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-medium text-text-muted hover:bg-surface-muted"
-        >
-          Close
-        </button>
+    <div
+      data-no-canvas-wheel="true"
+      className="mb-2 w-80 rounded-2xl border border-border bg-surface p-4 text-xs shadow-xl"
+    >
+      <div className="flex items-center justify-between border-b border-border pb-2.5">
+        <span className="eyebrow">LINES &amp; RELATIONS KEY</span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              onClose()
+              onOpenFullGuide?.()
+            }}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] font-semibold text-primary hover:bg-primary hover:text-white"
+          >
+            <BookOpen className="h-3 w-3" />
+            <span>Full Guide</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer rounded-lg px-2 py-1 text-[11px] font-medium text-text-muted hover:bg-surface-muted"
+          >
+            Close
+          </button>
+        </div>
       </div>
-      <div className="mt-2.5 space-y-2 text-[11.5px] text-text-muted">
-        <div className="flex items-center gap-2.5">
-          <span className="h-3.5 w-1.5 rounded-full bg-[var(--male-bar)]" />
-          <span>Male member</span>
-          <span className="ml-2 h-3.5 w-1.5 rounded-full bg-[var(--female-bar)]" />
-          <span>Female member</span>
+
+      <div className="mt-3 space-y-2.5 text-[11.5px] text-text-muted">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-3.5 w-1.5 rounded-full bg-[var(--male-bar)]" />
+            <span className="font-medium text-text">Male</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="h-3.5 w-1.5 rounded-full bg-[var(--female-bar)]" />
+            <span className="font-medium text-text">Female</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-accent" />
+            <span className="font-medium text-text">Living</span>
+          </div>
         </div>
+
         <div className="flex items-center gap-2.5">
-          <span className="inline-block h-3 w-5 rounded border border-dashed border-primary/60 bg-surface-duplicate" />
-          <span>Cousin spouse (click to jump to parents)</span>
+          <svg width="38" height="14" viewBox="0 0 38 14" aria-hidden="true">
+            <line x1="2" y1="7" x2="36" y2="7" stroke="var(--tree-line-strong)" strokeWidth="2" />
+            <circle cx="19" cy="7" r="4" fill="var(--surface)" stroke="var(--primary)" strokeWidth="1.7" />
+            <circle cx="19" cy="7" r="1.5" fill="var(--accent)" />
+          </svg>
+          <span>Married (active union)</span>
         </div>
+
         <div className="flex items-center gap-2.5">
-          <span className="inline-block h-0.5 w-6 bg-[var(--tree-line-strong)]" />
-          <span>Married</span>
-          <span className="ml-2 inline-block h-0.5 w-6 border-t-2 border-dashed border-[var(--tree-line-strong)]" />
+          <svg width="38" height="14" viewBox="0 0 38 14" aria-hidden="true">
+            <line x1="2" y1="7" x2="36" y2="7" stroke="var(--tree-line-strong)" strokeWidth="2" />
+            <rect
+              x="15.5"
+              y="3.5"
+              width="7"
+              height="7"
+              transform="rotate(45 19 7)"
+              fill="var(--surface)"
+              stroke="var(--tree-line-strong)"
+              strokeWidth="1.6"
+            />
+          </svg>
+          <span>Widowed union</span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <svg width="38" height="14" viewBox="0 0 38 14" aria-hidden="true">
+            <line
+              x1="2"
+              y1="7"
+              x2="36"
+              y2="7"
+              stroke="var(--tree-line-strong)"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+            />
+          </svg>
           <span>Divorced / Separated</span>
         </div>
+
         <div className="flex items-center gap-2.5">
-          <span className="inline-block h-0.5 w-6 border-t-2 border-dashed border-[var(--tree-line-adopted)]" />
-          <span>Adopted / Step / Foster lineage</span>
+          <svg width="38" height="14" viewBox="0 0 38 14" aria-hidden="true">
+            <line
+              x1="2"
+              y1="7"
+              x2="36"
+              y2="7"
+              stroke="var(--tree-line-adopted)"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+            />
+          </svg>
+          <span>Adopted / Step / Foster child stem</span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <span className="inline-block h-3.5 w-9 shrink-0 rounded border border-dashed border-primary/60 bg-surface-duplicate" />
+          <span>Cousin spouse link (click to jump)</span>
         </div>
       </div>
     </div>
@@ -233,7 +316,6 @@ export function TreeCanvas({
   highlightedPersonId,
   lineageTrace,
   generationByPersonId,
-  zoomScale,
   canEdit = false,
   hasInspectorOpen = false,
   onSelectCard,
@@ -241,18 +323,48 @@ export function TreeCanvas({
   onHoverPerson,
   onFocusPerson,
   onOpenProfile,
+  onOpenPhoto,
   onQuickAdd,
   onToggleCollapseHost,
   onClearSelection,
-  onScaleChange,
+  onOpenGuide,
   registerControls,
 }) {
   const transformRef = useRef(null)
   const containerRef = useRef(null)
+  const wheelAnimRef = useRef({
+    rafId: null,
+    active: false,
+    targetScale: 0.85,
+    clientX: 0,
+    clientY: 0,
+  })
+
+  const [zoomPercent, setZoomPercent] = useState(85)
+  const [zoomTier, setZoomTier] = useState('standard')
   const [minimapOpen, setMinimapOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
   const [transformState, setTransformState] = useState({ scale: 0.85, positionX: 0, positionY: 0 })
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
+
+  const syncZoomDisplay = useCallback((scale) => {
+    const pct = Math.round(scale * 100)
+    setZoomPercent((prev) => (prev === pct ? prev : pct))
+    const nextTier = getZoomTier(scale)
+    setZoomTier((prev) => (prev === nextTier ? prev : nextTier))
+  }, [])
+
+  const stopWheelAnim = useCallback((nextScale) => {
+    const anim = wheelAnimRef.current
+    if (anim.rafId) {
+      window.cancelAnimationFrame(anim.rafId)
+      anim.rafId = null
+    }
+    anim.active = false
+    if (typeof nextScale === 'number') {
+      anim.targetScale = nextScale
+    }
+  }, [])
 
   useEffect(() => {
     const el = containerRef.current
@@ -269,6 +381,93 @@ export function TreeCanvas({
     return () => obs.disconnect()
   }, [])
 
+  // Fluent rAF exponential wheel zoom (eliminates additive wheel jitter)
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return undefined
+
+    const stepZoom = () => {
+      const anim = wheelAnimRef.current
+      if (!anim.active) {
+        anim.rafId = null
+        return
+      }
+      const api = transformRef.current
+      if (!api || !containerRef.current) {
+        anim.active = false
+        anim.rafId = null
+        return
+      }
+      const state = api.instance?.state || api.state
+      if (!state) {
+        anim.active = false
+        anim.rafId = null
+        return
+      }
+
+      const rect = containerRef.current.getBoundingClientRect()
+      const cx = anim.clientX - rect.left
+      const cy = anim.clientY - rect.top
+      const diff = anim.targetScale - state.scale
+
+      let nextScale
+      if (Math.abs(diff) < 0.0008) {
+        nextScale = anim.targetScale
+        anim.active = false
+      } else {
+        nextScale = state.scale + diff * 0.28
+      }
+
+      const ratio = nextScale / (state.scale || 1)
+      const nextX = cx - (cx - state.positionX) * ratio
+      const nextY = cy - (cy - state.positionY) * ratio
+      api.setTransform(nextX, nextY, nextScale, 0)
+
+      if (anim.active) {
+        anim.rafId = window.requestAnimationFrame(stepZoom)
+      } else {
+        anim.rafId = null
+      }
+    }
+
+    const handleWheel = (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-no-canvas-wheel="true"]')) {
+        return
+      }
+      const api = transformRef.current
+      const state = api?.instance?.state || api?.state
+      if (!api || !state) return
+
+      if (e.cancelable) e.preventDefault()
+
+      const deltaPx =
+        e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 360 : e.deltaY
+      const clampedDelta = Math.max(-180, Math.min(180, deltaPx))
+
+      const anim = wheelAnimRef.current
+      if (!anim.active) {
+        anim.targetScale = state.scale
+      }
+      anim.targetScale = Math.max(
+        TREE_MIN_SCALE,
+        Math.min(TREE_MAX_SCALE, anim.targetScale * Math.exp(-clampedDelta * 0.0022)),
+      )
+      anim.clientX = e.clientX
+      anim.clientY = e.clientY
+
+      if (!anim.active) {
+        anim.active = true
+        anim.rafId = window.requestAnimationFrame(stepZoom)
+      }
+    }
+
+    el.addEventListener('wheel', handleWheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', handleWheel)
+      stopWheelAnim()
+    }
+  }, [stopWheelAnim])
+
   const fitToScreen = useCallback(() => {
     const api = transformRef.current
     const container = containerRef.current
@@ -281,9 +480,10 @@ export function TreeCanvas({
     const nextScale = Math.max(TREE_MIN_SCALE, Math.min(1, Math.min(scaleX, scaleY)))
     const posX = (rect.width - layout.width * nextScale) / 2
     const posY = Math.max(58, (rect.height - layout.height * nextScale) / 2)
+    stopWheelAnim(nextScale)
     api.setTransform(posX, posY, nextScale, 240, 'easeOut')
-    onScaleChange?.(nextScale)
-  }, [layout.width, layout.height, onScaleChange])
+    syncZoomDisplay(nextScale)
+  }, [layout.width, layout.height, stopWheelAnim, syncZoomDisplay])
 
   const resetToActualSize = useCallback(() => {
     const api = transformRef.current
@@ -294,9 +494,10 @@ export function TreeCanvas({
     const targetScale = 1
     const posX = (rect.width - layout.width * targetScale) / 2
     const posY = Math.max(58, (rect.height - layout.height * targetScale) / 2)
+    stopWheelAnim(targetScale)
     api.setTransform(posX, posY, targetScale, 220, 'easeOut')
-    onScaleChange?.(targetScale)
-  }, [layout.width, layout.height, onScaleChange])
+    syncZoomDisplay(targetScale)
+  }, [layout.width, layout.height, stopWheelAnim, syncZoomDisplay])
 
   const focusPoint = useCallback(
     (x, y, preferredScale = 0.95) => {
@@ -306,31 +507,37 @@ export function TreeCanvas({
       const rect = container.getBoundingClientRect()
       if (!rect.width || !rect.height) return
       const targetScale = preferredScale
-      const horizontalCenter = hasInspectorOpen && rect.width >= 1024 ? (rect.width - 376) / 2 : rect.width / 2
+      const horizontalCenter =
+        hasInspectorOpen && rect.width >= 1024 ? (rect.width - 376) / 2 : rect.width / 2
       const posX = horizontalCenter - x * targetScale
       const posY = rect.height / 2 - y * targetScale
-      api.setTransform(posX, posY, targetScale, 280, 'easeOut')
-      onScaleChange?.(targetScale)
+      stopWheelAnim(targetScale)
+      api.setTransform(posX, posY, targetScale, 260, 'easeOut')
+      syncZoomDisplay(targetScale)
     },
-    [hasInspectorOpen, onScaleChange],
+    [hasInspectorOpen, stopWheelAnim, syncZoomDisplay],
   )
 
   useEffect(() => {
     registerControls?.({
-      zoomIn: () => transformRef.current?.zoomIn(0.12, 140, 'easeOut'),
-      zoomOut: () => transformRef.current?.zoomOut(0.12, 140, 'easeOut'),
+      zoomIn: () => {
+        stopWheelAnim()
+        transformRef.current?.zoomIn(0.18, 160, 'easeOut')
+      },
+      zoomOut: () => {
+        stopWheelAnim()
+        transformRef.current?.zoomOut(0.18, 160, 'easeOut')
+      },
       resetToActualSize,
       fitToScreen,
       focusPoint,
     })
-  }, [registerControls, fitToScreen, resetToActualSize, focusPoint])
+  }, [registerControls, fitToScreen, resetToActualSize, focusPoint, stopWheelAnim])
 
   useEffect(() => {
     const timer = window.setTimeout(fitToScreen, 60)
     return () => window.clearTimeout(timer)
   }, [fitToScreen, mode])
-
-  const zoomTier = useMemo(() => getZoomTier(zoomScale), [zoomScale])
 
   const spousePills =
     mode === 'descendants'
@@ -386,19 +593,19 @@ export function TreeCanvas({
         centerOnInit={false}
         limitToBounds={false}
         disablePadding
-        smooth
-        wheel={{ step: 0.0006 }}
-        zoomAnimation={{ disabled: false, size: 0, animationTime: 140 }}
+        wheel={{ disabled: true }}
+        zoomAnimation={{ disabled: false, size: 0, animationTime: 160 }}
         pinch={{ step: 4 }}
         doubleClick={{ disabled: true }}
         keyboard={{ disabled: false, zoomStep: 0.08, panStep: 60 }}
         panning={{ velocityDisabled: false }}
         onInit={(ref) => {
-          onScaleChange?.(ref.state.scale)
+          syncZoomDisplay(ref.state.scale)
+          wheelAnimRef.current.targetScale = ref.state.scale
           if (minimapOpen) setTransformState({ ...ref.state })
         }}
         onTransform={(_ref, state) => {
-          onScaleChange?.(state.scale)
+          syncZoomDisplay(state.scale)
           if (minimapOpen) setTransformState({ ...state })
         }}
       >
@@ -419,7 +626,6 @@ export function TreeCanvas({
             >
               {mode === 'descendants' ? (
                 <>
-                  {/* Union lines */}
                   {layout.nodes.flatMap((node) =>
                     node.unions.map((u) => {
                       const isDashed =
@@ -474,7 +680,6 @@ export function TreeCanvas({
                     }),
                   )}
 
-                  {/* Parent-child rounded orthogonal forks */}
                   {layout.childGroups.map((group) => {
                     if (!group.anchor || group.targets.length === 0) return null
                     const startX = group.anchor.x
@@ -566,7 +771,7 @@ export function TreeCanvas({
               <LinkKindBadge key={item.key} x={item.x} y={item.y} kind={item.kind} />
             ))}
 
-            {/* Branch collapse / expand pills in Descendants mode */}
+            {/* Branch collapse / expand pills in Descendants mode (spaced cleanly below union symbol) */}
             {mode === 'descendants'
               ? layout.nodes
                   .filter((n) => n.directChildCount > 0 && n.collapseAnchor)
@@ -590,13 +795,13 @@ export function TreeCanvas({
                       }
                       style={{
                         left: `${node.collapseAnchor.x}px`,
-                        top: `${node.collapseAnchor.y + (node.unions.length === 1 ? 18 : 2)}px`,
+                        top: `${node.collapseAnchor.y + (node.unions.length === 1 ? 28 : 4)}px`,
                         transform: 'translate(-50%, -50%)',
                       }}
                       className={`absolute z-10 inline-flex h-5 cursor-pointer items-center justify-center rounded-full border px-1.5 font-mono text-[10px] font-semibold shadow-xs transition-all ${
                         node.isCollapsed
                           ? 'border-primary bg-primary text-white hover:bg-primary-hover'
-                          : 'border-border bg-surface text-text-muted opacity-80 hover:border-primary hover:text-primary hover:opacity-100'
+                          : 'border-border bg-surface text-text-muted opacity-85 hover:border-primary hover:text-primary hover:opacity-100'
                       }`}
                     >
                       {node.isCollapsed ? (
@@ -630,6 +835,7 @@ export function TreeCanvas({
                   onHoverChange={onHoverPerson}
                   onFocusPerson={onFocusPerson}
                   onOpenProfile={onOpenProfile}
+                  onOpenPhoto={onOpenPhoto}
                   onQuickAdd={onQuickAdd}
                 />
               )
@@ -638,27 +844,41 @@ export function TreeCanvas({
         </TransformComponent>
       </TransformWrapper>
 
-      {/* Bottom-Left: Legend Popover + Shortcut Hint */}
+      {/* Bottom-Left: Quick Lines & Relations Key + Full Guide Launcher */}
       <div
         className="absolute bottom-3 left-3 z-20 flex flex-col items-start"
         onClick={(e) => e.stopPropagation()}
       >
-        {legendOpen ? <TreeLegendPopover onClose={() => setLegendOpen(false)} /> : null}
-        <div className="flex items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[11px] font-medium text-text-muted shadow-xs backdrop-blur-xs">
+        {legendOpen ? (
+          <TreeLegendPopover
+            onClose={() => setLegendOpen(false)}
+            onOpenFullGuide={onOpenGuide}
+          />
+        ) : null}
+        <div className="flex items-center gap-1 rounded-full border border-border bg-surface p-1 text-[11px] font-medium text-text-muted shadow-sm">
           <button
             type="button"
             onClick={() => setLegendOpen((v) => !v)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-1.5 py-0.5 text-text transition-colors hover:bg-surface-muted"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-text transition-colors hover:bg-surface-muted"
           >
-            <Info className="h-3 w-3 text-primary" />
-            <span>Legend</span>
+            <Info className="h-3.5 w-3.5 text-primary" />
+            <span>Lines Key</span>
           </button>
-          <span className="hidden text-border sm:inline">|</span>
-          <span className="hidden sm:inline">Drag · Scroll · / Search · Double-click focus</span>
+          <span className="text-border" aria-hidden="true">|</span>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-primary transition-colors hover:bg-surface-muted"
+          >
+            <BookOpen className="h-3 w-3" />
+            <span>Guide</span>
+          </button>
+          <span className="hidden text-border md:inline" aria-hidden="true">|</span>
+          <span className="hidden pr-2 md:inline">Drag · Scroll zoom · Double-click focus</span>
         </div>
       </div>
 
-      {/* Bottom-Right: Minimap + Zoom Controls (shifts left cleanly if right drawer is open on desktop) */}
+      {/* Bottom-Right: Minimap + Zoom Controls */}
       <div
         className={`absolute bottom-3 z-20 flex flex-col items-end transition-all duration-200 ${
           hasInspectorOpen ? 'right-3 lg:right-[384px]' : 'right-3'
@@ -674,10 +894,13 @@ export function TreeCanvas({
           />
         ) : null}
 
-        <div className="flex items-center gap-0.5 rounded-2xl border border-border bg-surface/95 p-1 shadow-sm backdrop-blur-xs">
+        <div className="flex items-center gap-0.5 rounded-2xl border border-border bg-surface p-1 shadow-sm">
           <button
             type="button"
-            onClick={() => transformRef.current?.zoomOut(0.12, 140, 'easeOut')}
+            onClick={() => {
+              stopWheelAnim()
+              transformRef.current?.zoomOut(0.18, 160, 'easeOut')
+            }}
             aria-label="Zoom out"
             title="Zoom out"
             className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
@@ -690,11 +913,14 @@ export function TreeCanvas({
             title="Reset zoom to 100%"
             className="inline-flex h-8 min-w-[48px] cursor-pointer items-center justify-center rounded-xl px-2 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted"
           >
-            {Math.round(zoomScale * 100)}%
+            {zoomPercent}%
           </button>
           <button
             type="button"
-            onClick={() => transformRef.current?.zoomIn(0.12, 140, 'easeOut')}
+            onClick={() => {
+              stopWheelAnim()
+              transformRef.current?.zoomIn(0.18, 160, 'easeOut')
+            }}
             aria-label="Zoom in"
             title="Zoom in"
             className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"

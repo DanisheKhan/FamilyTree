@@ -1,4 +1,4 @@
-import { Crosshair, ExternalLink, Link2, Plus } from 'lucide-react'
+import { Camera, Crosshair, ExternalLink, Link2, Plus } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { formatLifespan, getFullName } from '../../lib/format'
 
@@ -15,6 +15,7 @@ export function PersonCard({
   onHoverChange,
   onFocusPerson,
   onOpenProfile,
+  onOpenPhoto,
   onQuickAdd,
 }) {
   const { person, isLinkedDuplicate, canonicalLabel, roleTag, isCenter, lineageKind } = card
@@ -64,6 +65,68 @@ export function PersonCard({
       onMouseLeave={() => onHoverChange?.('')}
       className={`group absolute transition-opacity duration-150 ${dimmed ? 'opacity-40' : 'opacity-100'}`}
     >
+      {/* Hover quick-action pill positioned cleanly ABOVE the card with an invisible hover bridge */}
+      <div className="pointer-events-none absolute -top-8 right-1.5 z-30 pb-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+        <div className="flex items-center gap-0.5 rounded-full border border-border bg-surface px-1 py-0.5 shadow-md">
+          {!isCenter ? (
+            <button
+              type="button"
+              title={`Focus tree on ${person.first_name}`}
+              aria-label={`Focus tree on ${getFullName(person)}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onFocusPerson?.(person.id)
+              }}
+              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+            >
+              <Crosshair className="h-3 w-3" />
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            title={`Open ${person.first_name}'s profile`}
+            aria-label={`Open ${getFullName(person)}'s profile`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onOpenProfile?.(person.id)
+            }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+          >
+            <ExternalLink className="h-3 w-3" />
+          </button>
+
+          {canEdit ? (
+            <>
+              <button
+                type="button"
+                title={`Upload photo for ${person.first_name}`}
+                aria-label={`Upload photo for ${getFullName(person)}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenPhoto?.(person.id)
+                }}
+                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+              >
+                <Camera className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                title={`Add child for ${person.first_name}`}
+                aria-label={`Add child for ${getFullName(person)}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onQuickAdd?.(person.id)
+                }}
+                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
+
       <button
         type="button"
         aria-label={ariaParts.join(', ')}
@@ -78,20 +141,16 @@ export function PersonCard({
         style={{
           boxShadow: selected || isCenter ? 'var(--shadow-card-hover)' : 'var(--shadow-card)',
         }}
-        className={`relative flex h-full w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl pr-3 pl-4 text-left transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${borderClasses}`}
+        className={`relative flex h-full w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl pr-3.5 pl-5 text-left transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${borderClasses}`}
       >
-        {/* 4px gender left bar */}
+        {/* Inset rounded gender accent pill (never clipped by card corner radius) */}
         <span
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 z-10 w-1"
+          className="absolute top-2.5 bottom-2.5 left-2 z-10 w-[3.5px] rounded-full"
           style={{ backgroundColor: isFemale ? 'var(--female-bar)' : 'var(--male-bar)' }}
         />
 
-        <Avatar
-          person={person}
-          size={zoomTier === 'compact' ? 'md' : 'sm'}
-          showStatusDot
-        />
+        <Avatar person={person} size="md" showStatusDot />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1.5">
@@ -146,52 +205,6 @@ export function PersonCard({
           ) : null}
         </div>
       </button>
-
-      {/* Hover quick-action pill (anchored cleanly without shifting card position) */}
-      <div className="pointer-events-none absolute -top-3.5 right-2 z-20 flex items-center gap-0.5 rounded-full border border-border bg-surface/95 p-0.5 opacity-0 shadow-sm backdrop-blur-xs transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-        {!isCenter ? (
-          <button
-            type="button"
-            title={`Focus tree on ${person.first_name}`}
-            aria-label={`Focus tree on ${getFullName(person)}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              onFocusPerson?.(person.id)
-            }}
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
-          >
-            <Crosshair className="h-3 w-3" />
-          </button>
-        ) : null}
-
-        <button
-          type="button"
-          title={`Open ${person.first_name}'s profile`}
-          aria-label={`Open ${getFullName(person)}'s profile`}
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpenProfile?.(person.id)
-          }}
-          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
-        >
-          <ExternalLink className="h-3 w-3" />
-        </button>
-
-        {canEdit ? (
-          <button
-            type="button"
-            title={`Add child for ${person.first_name}`}
-            aria-label={`Add child for ${getFullName(person)}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              onQuickAdd?.(person.id)
-            }}
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
-          >
-            <Plus className="h-3 w-3" />
-          </button>
-        ) : null}
-      </div>
     </div>
   )
 }

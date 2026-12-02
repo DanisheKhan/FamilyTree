@@ -206,4 +206,22 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     expect(within(dialog).getByText('Great-Grandparent / Grandchild')).toBeInTheDocument()
     expect(within(dialog).getByText('CONNECTION PATH')).toBeInTheDocument()
   })
+
+  it('opens Lines & Relations Guide and restricts photo upload to editors/admins', () => {
+    renderAt('/', 'guest')
+    expect(screen.queryByLabelText('Upload photo for Farhan Khan')).not.toBeInTheDocument()
+
+    const guideBtn = screen.getByTitle('Lines and relations visual guide')
+    fireEvent.click(guideBtn)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Lines & Relations Guide')).toBeInTheDocument()
+    expect(within(dialog).getByText('Married (Active Union)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Adopted Lineage')).toBeInTheDocument()
+
+    renderAt('/', 'editor')
+    const photoBtns = screen.getAllByLabelText('Upload photo for Farhan Khan')
+    expect(photoBtns.length).toBeGreaterThan(0)
+    fireEvent.click(photoBtns[0])
+    expect(screen.getByText('Portrait for Farhan Khan')).toBeInTheDocument()
+  })
 })

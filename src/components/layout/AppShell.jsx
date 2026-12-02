@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
+  BookOpen,
   ChevronDown,
   Crosshair,
   Download,
@@ -19,6 +20,7 @@ import {
 import { useSession } from '../../features/auth/useSession'
 import { useFamilyData } from '../../features/people/useFamilyData'
 import { RelationFinderModal } from '../../features/tree/RelationFinderModal'
+import { RelationGuideModal } from '../../features/tree/RelationGuideSection'
 import { useTreeView } from '../../features/tree/treeSidebarContext'
 import { formatLifespan, getFullName, getInitials } from '../../lib/format'
 import { Avatar } from '../ui/Avatar'
@@ -58,6 +60,9 @@ export function AppShell() {
     generationsCount,
     citiesCount,
     generationByPersonId,
+    guideOpen,
+    openGuide,
+    closeGuide,
     relationFinderState,
     openRelationFinder,
     closeRelationFinder,
@@ -179,7 +184,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen flex-col bg-bg text-text lg:h-screen lg:overflow-hidden">
       {/* Unified 56px Top Navigation Bar */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface/95 px-3 backdrop-blur-xs lg:px-5">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface px-3 lg:static lg:px-5">
         {/* Left: Brand + Primary Segmented Tabs */}
         <div className="flex min-w-0 items-center gap-2.5 lg:gap-4">
           <button
@@ -344,8 +349,18 @@ export function AppShell() {
           ) : null}
         </div>
 
-        {/* Right: Compare Relation, Archive Overview Popover, Admin Menu, Auth */}
+        {/* Right: Guide, Compare Relation, Archive Overview Popover, Admin Menu, Auth */}
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            onClick={openGuide}
+            title="Lines and relations visual guide"
+            className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted md:inline-flex"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-primary" />
+            <span className="hidden xl:inline">Guide</span>
+          </button>
+
           <button
             type="button"
             onClick={() => openRelationFinder()}
@@ -572,6 +587,17 @@ export function AppShell() {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false)
+                  openGuide()
+                }}
+                className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-primary" />
+                <span>Lines &amp; Relations Guide</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
                   openRelationFinder()
                 }}
                 className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
@@ -634,7 +660,7 @@ export function AppShell() {
       <main
         className={
           isTreePage
-            ? 'relative flex min-h-0 w-full flex-1 flex-col overflow-hidden'
+            ? 'relative isolate flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-bg'
             : 'min-h-0 w-full flex-1 overflow-y-auto px-4 py-6 lg:px-8'
         }
         style={isTreePage ? undefined : { scrollbarGutter: 'stable' }}
@@ -659,6 +685,7 @@ export function AppShell() {
           }
         }}
       />
+      <RelationGuideModal open={guideOpen} onClose={closeGuide} />
     </div>
   )
 }
