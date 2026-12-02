@@ -93,19 +93,58 @@
   background-color: var(--bg);
   background-image: radial-gradient(circle, rgba(23, 59, 46, 0.11) 1px, transparent 1px);
   background-size: 24px 24px;
-}
-
-.tree-card-item {
   contain: layout style;
 }
 
-.tree-canvas-interacting .react-transform-component {
+.tree-stage {
+  position: relative;
+  transform-origin: 0 0;
   will-change: transform;
+  backface-visibility: hidden;
+}
+
+.tree-overlay-bar {
+  contain: layout style;
+}
+
+.tree-zoom-readout {
+  contain: layout style paint;
+  font-variant-numeric: tabular-nums;
+}
+
+.tree-card-item {
+  contain: layout style paint;
+}
+
+.tree-canvas-interacting .tree-stage * {
+  transition-duration: 0s !important;
 }
 
 .tree-canvas-interacting svg .pointer-events-auto,
 .tree-canvas-interacting .tree-card-item {
   pointer-events: none !important;
+}
+
+.tree-canvas-interacting .tree-hit-layer,
+.tree-canvas-interacting .tree-card-actions,
+[data-zoom-tier="compact"] .tree-card-actions {
+  display: none !important;
+}
+
+[data-zoom-tier="compact"] .tree-card-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+[data-zoom-tier="compact"] .tree-card-gen,
+[data-zoom-tier="compact"] .tree-card-location,
+[data-zoom-tier="compact"] .tree-card-lineage {
+  display: none;
+}
+
+[data-zoom-tier="compact"] .tree-card-subline,
+[data-zoom-tier="standard"] .tree-card-subline {
+  display: none;
 }
 
 .font-urdu {

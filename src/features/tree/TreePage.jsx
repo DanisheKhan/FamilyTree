@@ -321,7 +321,7 @@ export function TreePage() {
               {quickLinkPerson && quickLinkState ? (
                 <aside
                   aria-label={`Add relative for ${getFullName(quickLinkPerson)}`}
-                  className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface/98 shadow-2xl backdrop-blur-sm lg:rounded-2xl"
+                  className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl lg:rounded-2xl"
                 >
                   <div className="flex justify-center pt-2 lg:hidden" aria-hidden="true">
                     <span className="h-1 w-10 rounded-full bg-border" />

@@ -1,6 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Info, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react'
-import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { Badge } from '../../components/ui/Badge'
 import { formatPrecisionDate, getFullName } from '../../lib/format'
 import { buildRoundedStepPath, buildTopArchPath } from '../../lib/treeLayout/connectorPath'
@@ -12,44 +11,10 @@ import {
 } from '../i18n/translations'
 import { useLanguage } from '../i18n/useLanguage'
 import { PersonCard } from './PersonCard'
+import { applyMinimapViewportAttributes, useViewportCamera } from './useViewportCamera'
 
 export const TREE_MIN_SCALE = 0.2
 export const TREE_MAX_SCALE = 2.5
-
-function getZoomTier(scale) {
-  if (scale < 0.54) return 'compact'
-  if (scale > 0.92) return 'detailed'
-  return 'standard'
-}
-
-function getEdgeStyle(kind, isActive) {
-  if (isActive) {
-    return {
-      stroke: kind && kind !== 'biological' ? 'var(--tree-line-adopted)' : 'var(--tree-line-active)',
-      strokeWidth: 2.6,
-      strokeDasharray: kind === 'adopted' ? '5 4' : kind === 'step' || kind === 'foster' ? '2 3' : undefined,
-    }
-  }
-  if (kind === 'adopted') {
-    return {
-      stroke: 'var(--tree-line-adopted)',
-      strokeWidth: 1.75,
-      strokeDasharray: '5 4',
-    }
-  }
-  if (kind === 'step' || kind === 'foster') {
-    return {
-      stroke: 'var(--tree-line-adopted)',
-      strokeWidth: 1.5,
-      strokeDasharray: '2 3',
-    }
-  }
-  return {
-    stroke: 'var(--tree-line)',
-    strokeWidth: 1.65,
-    strokeDasharray: undefined,
-  }
-}
 
 function formatUnionDateRange(union) {
   if (!union) return ''
@@ -78,7 +43,7 @@ function UnionPill({ x, y, label }) {
         top: `${y - 18}px`,
         transform: 'translate(-50%, -50%)',
       }}
-      className={`pointer-events-none absolute z-10 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2.5 text-[10px] font-semibold text-[#8A5A00] shadow-xs ring-2 ring-bg ${
+      className={`pointer-events-none absolute z-10 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2.5 text-[10px] font-semibold text-[#8A5A00] ring-2 ring-bg ${
         isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10.5px] leading-[1.5]' : 'py-0.5'
       }`}
     >
@@ -98,7 +63,7 @@ function LinkKindBadge({ x, y, kind }) {
         top: `${y - 16}px`,
         transform: 'translate(-50%, -50%)',
       }}
-      className={`pointer-events-none absolute z-10 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2 text-[9.5px] font-semibold capitalize text-[#8A5A00] shadow-xs ring-2 ring-bg ${
+      className={`pointer-events-none absolute z-10 whitespace-nowrap rounded-full border border-warning/40 bg-[#FFFDF7] px-2 text-[9.5px] font-semibold capitalize text-[#8A5A00] ring-2 ring-bg ${
         isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.5]' : 'py-0'
       }`}
     >
@@ -163,104 +128,6 @@ function UnionMarker({ x, y, status, isActive }) {
   )
 }
 
-function UnionConnector({
-  isArch,
-  x1,
-  x2,
-  y,
-  dotX,
-  hostArchX,
-  spouseCenterX,
-  cardTopY,
-  archY,
-  status,
-  active,
-  dimmed,
-  payload,
-  onShowHover,
-  onHideHover,
-}) {
-  const isDashed = status === 'divorced' || status === 'separated'
-  const strokeColor = active ? 'var(--tree-line-active)' : 'var(--tree-line-strong)'
-  const markerY = isArch ? archY : y
-  const dashArray = isDashed ? '6 4' : undefined
-
-  if (isArch) {
-    const archD = buildTopArchPath(hostArchX, cardTopY, spouseCenterX, archY)
-    return (
-      <g opacity={dimmed ? 0.25 : 1}>
-        <path
-          d={archD}
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth={active ? 2.6 : 2}
-          strokeDasharray={dashArray}
-          strokeLinecap="round"
-        />
-        <UnionMarker x={dotX} y={markerY} status={status} isActive={active} />
-        <path
-          d={archD}
-          fill="none"
-          stroke="transparent"
-          strokeWidth={16}
-          className="pointer-events-auto cursor-help"
-          onMouseEnter={(e) => onShowHover(e, payload)}
-          onMouseMove={(e) => onShowHover(e, payload)}
-          onMouseLeave={onHideHover}
-        />
-        <circle
-          cx={dotX}
-          cy={markerY}
-          r={12}
-          fill="transparent"
-          className="pointer-events-auto cursor-help"
-          onMouseEnter={(e) => onShowHover(e, payload)}
-          onMouseMove={(e) => onShowHover(e, payload)}
-          onMouseLeave={onHideHover}
-        />
-      </g>
-    )
-  }
-
-  return (
-    <g opacity={dimmed ? 0.25 : 1}>
-      <line
-        x1={x1}
-        y1={y}
-        x2={x2}
-        y2={y}
-        stroke={strokeColor}
-        strokeWidth={active ? 2.8 : 2.1}
-        strokeDasharray={dashArray}
-        strokeLinecap="round"
-      />
-      <UnionMarker x={dotX} y={markerY} status={status} isActive={active} />
-      <line
-        x1={x1}
-        y1={y}
-        x2={x2}
-        y2={y}
-        stroke="transparent"
-        strokeWidth={16}
-        className="pointer-events-auto cursor-help"
-        onMouseEnter={(e) => onShowHover(e, payload)}
-        onMouseMove={(e) => onShowHover(e, payload)}
-        onMouseLeave={onHideHover}
-      />
-      <circle
-        cx={dotX}
-        cy={markerY}
-        r={12}
-        fill="transparent"
-        className="pointer-events-auto cursor-help"
-        onMouseEnter={(e) => onShowHover(e, payload)}
-        onMouseMove={(e) => onShowHover(e, payload)}
-        onMouseLeave={onHideHover}
-      />
-    </g>
-  )
-}
-
 function getHoverCardPosition(x, y, containerWidth) {
   const maxW = containerWidth || 900
   const clampedX = Math.max(150, Math.min(maxW - 150, x))
@@ -317,22 +184,6 @@ function getMinimapMetrics(layout) {
   return { mapW, mapH, scale, offsetX, offsetY }
 }
 
-function applyMinimapViewportAttributes(rectEl, state, containerSize, layout) {
-  if (!rectEl || !layout?.width || !layout?.height) return
-  if (!containerSize?.width) {
-    rectEl.setAttribute('visibility', 'hidden')
-    return
-  }
-  const { scale } = getMinimapMetrics(layout)
-  const zoom = state?.scale || 1
-  rectEl.setAttribute('visibility', 'visible')
-  rectEl.setAttribute('x', String(-(state?.positionX || 0) / zoom))
-  rectEl.setAttribute('y', String(-(state?.positionY || 0) / zoom))
-  rectEl.setAttribute('width', String(containerSize.width / zoom))
-  rectEl.setAttribute('height', String(containerSize.height / zoom))
-  rectEl.setAttribute('stroke-width', String(Math.max(8, 2 / scale)))
-}
-
 const TreeMinimap = memo(function TreeMinimap({
   layout,
   transformStateRef,
@@ -361,7 +212,7 @@ const TreeMinimap = memo(function TreeMinimap({
   }
 
   return (
-    <div className="mb-2 overflow-hidden rounded-2xl border border-border bg-surface/95 p-1.5 shadow-md">
+    <div className="mb-2 overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-md">
       <svg
         width={mapW}
         height={mapH}
@@ -520,9 +371,9 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
 }
 
 const TreeScene = memo(function TreeScene({
+  sceneRef,
   mode,
   layout,
-  zoomTier,
   selectedPersonId,
   highlightedPersonId,
   lineageTrace,
@@ -596,191 +447,370 @@ const TreeScene = memo(function TreeScene({
     [lineageTrace, hoveredEdgeKey],
   )
 
+  // Consolidate inactive connector strokes into compound SVG <path> strings so Skia draws
+  // all standard edges in minimal batches, while keeping highlighted paths & lazy hit targets crisp.
+  const svgModel = useMemo(() => {
+    const bioNormal = []
+    const adoptedNormal = []
+    const stepNormal = []
+    const unionSolidNormal = []
+    const unionDashedNormal = []
+    const activeLines = []
+    const activeUnions = []
+    const markers = []
+    const hitCorridors = []
+    const hitCircles = []
+    const edgeSpecs = []
+
+    const pushLineBucket = (kind, d) => {
+      if (kind === 'adopted') {
+        adoptedNormal.push(d)
+      } else if (kind === 'step' || kind === 'foster') {
+        stepNormal.push(d)
+      } else {
+        bioNormal.push(d)
+      }
+    }
+
+    const pushUnion = ({
+      edgeKey,
+      isArch,
+      x1,
+      x2,
+      y,
+      dotX,
+      hostArchX,
+      spouseCenterX,
+      cardTopY,
+      archY,
+      status,
+      partner1Id,
+      partner2Id,
+      bloodLabel,
+      unionObj,
+      childCount,
+    }) => {
+      const active = isEdgeHighlighted(partner1Id, partner2Id, edgeKey)
+      const dimmed = Boolean(lineageTrace?.active && !active)
+      const isDashed = status === 'divorced' || status === 'separated'
+      const markerY = isArch ? archY : y
+      const d = isArch
+        ? buildTopArchPath(hostArchX, cardTopY, spouseCenterX, archY)
+        : `M ${x1} ${y} L ${x2} ${y}`
+
+      if (active) {
+        activeUnions.push({ key: edgeKey, d, isDashed })
+      } else if (isDashed) {
+        unionDashedNormal.push(d)
+      } else {
+        unionSolidNormal.push(d)
+      }
+
+      markers.push({ key: `m-${edgeKey}`, x: dotX, y: markerY, status, active, dimmed })
+
+      const specIdx = edgeSpecs.length
+      edgeSpecs.push({
+        type: 'union',
+        edgeKey,
+        partner1Id,
+        partner2Id,
+        status,
+        bloodLabel,
+        unionObj,
+        childCount,
+      })
+      hitCorridors.push({ key: `hc-${edgeKey}`, d, width: 16, specIdx })
+      hitCircles.push({ key: `hd-${edgeKey}`, cx: dotX, cy: markerY, specIdx })
+    }
+
+    const pushChildEdge = ({ edgeKey, d, parentId, spouseId, childId, kind }) => {
+      const active =
+        isEdgeHighlighted(parentId, childId, edgeKey) ||
+        (spouseId ? isEdgeHighlighted(spouseId, childId, edgeKey) : false)
+
+      if (active) {
+        activeLines.push({ key: edgeKey, d, kind })
+      } else {
+        pushLineBucket(kind, d)
+      }
+
+      const specIdx = edgeSpecs.length
+      edgeSpecs.push({
+        type: 'lineage',
+        edgeKey,
+        parentId,
+        spouseId,
+        childId,
+        kind,
+      })
+      hitCorridors.push({ key: `hc-${edgeKey}`, d, width: 14, specIdx })
+    }
+
+    if (mode === 'descendants') {
+      for (const node of layout.nodes) {
+        for (const u of node.unions) {
+          const edgeKey = `u-${u.union.id}`
+          pushUnion({
+            edgeKey,
+            isArch: !u.isAdjacentToHost,
+            x1: u.leftX,
+            x2: u.rightX,
+            y: u.dotY,
+            dotX: u.dotX,
+            hostArchX: u.hostArchX ?? u.hostCenterX,
+            spouseCenterX: u.spouseCenterX,
+            cardTopY: u.cardTopY,
+            archY: u.archY,
+            status: u.union.status,
+            partner1Id: u.union.partner1_id,
+            partner2Id: u.union.partner2_id,
+            bloodLabel: u.bloodLabel,
+            unionObj: u.union,
+            childCount: childCountByUnionId.get(u.union.id) || 0,
+          })
+        }
+      }
+
+      for (const group of layout.childGroups) {
+        if (!group.anchor || group.targets.length === 0) continue
+        const startX = group.anchor.x
+        const startY = group.anchor.y
+        const childTopY = group.targets[0].y
+        const staggerOffset = (group.unionIndex % 3) * -9
+        const barY = childTopY - (ROW_HEIGHT - CARD_HEIGHT) / 2 + staggerOffset
+
+        group.targets.forEach((t, idx) => {
+          const edgeKey = `${group.key}-c-${idx}`
+          const d = buildRoundedStepPath(startX, startY, t.x, t.y, barY, 10)
+          pushChildEdge({
+            edgeKey,
+            d,
+            parentId: group.parentId,
+            spouseId: group.spouseId,
+            childId: t.childId,
+            kind: t.kind,
+          })
+        })
+      }
+    } else {
+      for (const line of layout.lines) {
+        const midY = line.midY ?? (line.y1 + line.y2) / 2
+        const d = buildRoundedStepPath(line.x1, line.y1, line.x2, line.y2, midY, 10)
+        pushChildEdge({
+          edgeKey: line.key,
+          d,
+          parentId: line.fromId,
+          spouseId: line.fromPartnerId,
+          childId: line.toId,
+          kind: line.kind,
+        })
+      }
+      for (const u of layout.unionLines) {
+        pushUnion({
+          edgeKey: u.key,
+          isArch: Boolean(u.isArch),
+          x1: u.x1,
+          x2: u.x2,
+          y: u.y,
+          dotX: u.dotX,
+          hostArchX: u.hostArchX,
+          spouseCenterX: u.spouseCenterX,
+          cardTopY: u.cardTopY,
+          archY: u.archY,
+          status: u.status,
+          partner1Id: u.partner1Id,
+          partner2Id: u.partner2Id,
+          bloodLabel: u.bloodLabel,
+          unionObj: null,
+          childCount: 0,
+        })
+      }
+    }
+
+    return {
+      bioNormalD: bioNormal.join(' '),
+      adoptedNormalD: adoptedNormal.join(' '),
+      stepNormalD: stepNormal.join(' '),
+      unionSolidNormalD: unionSolidNormal.join(' '),
+      unionDashedNormalD: unionDashedNormal.join(' '),
+      activeLines,
+      activeUnions,
+      markers,
+      hitCorridors,
+      hitCircles,
+      edgeSpecs,
+    }
+  }, [mode, layout, lineageTrace, childCountByUnionId, isEdgeHighlighted])
+
+  const buildPayloadForSpec = useCallback(
+    (spec) => {
+      if (!spec) return null
+      if (spec.type === 'union') {
+        return buildUnionHoverPayload(
+          spec.edgeKey,
+          spec.partner1Id,
+          spec.partner2Id,
+          spec.status,
+          spec.bloodLabel,
+          spec.unionObj,
+          spec.childCount,
+        )
+      }
+      return buildLineageHoverPayload(
+        spec.edgeKey,
+        spec.parentId,
+        spec.spouseId,
+        spec.childId,
+        spec.kind,
+      )
+    },
+    [buildUnionHoverPayload, buildLineageHoverPayload],
+  )
+
+  const handleHitPointer = useCallback(
+    (e) => {
+      const idxStr = e.currentTarget.getAttribute('data-edge-idx')
+      if (idxStr == null) return
+      const spec = svgModel.edgeSpecs[Number(idxStr)]
+      const payload = buildPayloadForSpec(spec)
+      if (payload) onShowEdgeHover(e, payload)
+    },
+    [svgModel.edgeSpecs, buildPayloadForSpec, onShowEdgeHover],
+  )
+
+  const hasTrace = Boolean(lineageTrace?.active)
+
   return (
     <div
+      ref={sceneRef}
+      data-zoom-tier="standard"
       className="relative"
       style={{ width: `${layout.width}px`, height: `${layout.height}px` }}
     >
-      {/* SVG connector layer with interactive relation hit-corridors */}
+      {/* Batched SVG connector layer with deferred interactive hit-corridors */}
       <svg
         width={layout.width}
         height={layout.height}
         className="pointer-events-none absolute inset-0"
         aria-hidden="true"
       >
-        {mode === 'descendants' ? (
-          <>
-            {layout.nodes.flatMap((node) =>
-              node.unions.map((u) => {
-                const edgeKey = `u-${u.union.id}`
-                const active = isEdgeHighlighted(u.union.partner1_id, u.union.partner2_id, edgeKey)
-                const dimmed = lineageTrace?.active && !active
-                const childCount = childCountByUnionId.get(u.union.id) || 0
-                const payload = buildUnionHoverPayload(
-                  edgeKey,
-                  u.union.partner1_id,
-                  u.union.partner2_id,
-                  u.union.status,
-                  u.bloodLabel,
-                  u.union,
-                  childCount,
-                )
+        <g opacity={hasTrace ? 0.24 : 1}>
+          {svgModel.bioNormalD ? (
+            <path
+              d={svgModel.bioNormalD}
+              fill="none"
+              stroke="var(--tree-line)"
+              strokeWidth={1.65}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ) : null}
+          {svgModel.adoptedNormalD ? (
+            <path
+              d={svgModel.adoptedNormalD}
+              fill="none"
+              stroke="var(--tree-line-adopted)"
+              strokeWidth={1.75}
+              strokeDasharray="5 4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ) : null}
+          {svgModel.stepNormalD ? (
+            <path
+              d={svgModel.stepNormalD}
+              fill="none"
+              stroke="var(--tree-line-adopted)"
+              strokeWidth={1.5}
+              strokeDasharray="2 3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ) : null}
+          {svgModel.unionSolidNormalD ? (
+            <path
+              d={svgModel.unionSolidNormalD}
+              fill="none"
+              stroke="var(--tree-line-strong)"
+              strokeWidth={2.05}
+              strokeLinecap="round"
+            />
+          ) : null}
+          {svgModel.unionDashedNormalD ? (
+            <path
+              d={svgModel.unionDashedNormalD}
+              fill="none"
+              stroke="var(--tree-line-strong)"
+              strokeWidth={2.05}
+              strokeDasharray="6 4"
+              strokeLinecap="round"
+            />
+          ) : null}
+        </g>
 
-                return (
-                  <UnionConnector
-                    key={edgeKey}
-                    isArch={!u.isAdjacentToHost}
-                    x1={u.leftX}
-                    x2={u.rightX}
-                    y={u.dotY}
-                    dotX={u.dotX}
-                    hostArchX={u.hostArchX ?? u.hostCenterX}
-                    spouseCenterX={u.spouseCenterX}
-                    cardTopY={u.cardTopY}
-                    archY={u.archY}
-                    status={u.union.status}
-                    active={active}
-                    dimmed={dimmed}
-                    payload={payload}
-                    onShowHover={onShowEdgeHover}
-                    onHideHover={onHideEdgeHover}
-                  />
-                )
-              }),
-            )}
+        {svgModel.activeLines.map((item) => (
+          <path
+            key={item.key}
+            d={item.d}
+            fill="none"
+            stroke={item.kind && item.kind !== 'biological' ? 'var(--tree-line-adopted)' : 'var(--tree-line-active)'}
+            strokeWidth={2.6}
+            strokeDasharray={
+              item.kind === 'adopted' ? '5 4' : item.kind === 'step' || item.kind === 'foster' ? '2 3' : undefined
+            }
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
 
-            {layout.childGroups.map((group) => {
-              if (!group.anchor || group.targets.length === 0) return null
-              const startX = group.anchor.x
-              const startY = group.anchor.y
-              const childTopY = group.targets[0].y
-              const staggerOffset = (group.unionIndex % 3) * -9
-              const barY = childTopY - (ROW_HEIGHT - CARD_HEIGHT) / 2 + staggerOffset
+        {svgModel.activeUnions.map((item) => (
+          <path
+            key={item.key}
+            d={item.d}
+            fill="none"
+            stroke="var(--tree-line-active)"
+            strokeWidth={2.6}
+            strokeDasharray={item.isDashed ? '6 4' : undefined}
+            strokeLinecap="round"
+          />
+        ))}
 
-              return (
-                <g key={group.key}>
-                  {group.targets.map((t, idx) => {
-                    const edgeKey = `${group.key}-c-${idx}`
-                    const active =
-                      isEdgeHighlighted(group.parentId, t.childId, edgeKey) ||
-                      (group.spouseId ? isEdgeHighlighted(group.spouseId, t.childId, edgeKey) : false)
-                    const dimmed = lineageTrace?.active && !active
-                    const style = getEdgeStyle(t.kind, active)
-                    const d = buildRoundedStepPath(startX, startY, t.x, t.y, barY, 10)
-                    const payload = buildLineageHoverPayload(
-                      edgeKey,
-                      group.parentId,
-                      group.spouseId,
-                      t.childId,
-                      t.kind,
-                    )
+        {svgModel.markers.map((m) => (
+          <g key={m.key} opacity={m.dimmed ? 0.25 : 1}>
+            <UnionMarker x={m.x} y={m.y} status={m.status} isActive={m.active} />
+          </g>
+        ))}
 
-                    return (
-                      <g key={edgeKey}>
-                        <path
-                          d={d}
-                          fill="none"
-                          stroke={style.stroke}
-                          strokeWidth={style.strokeWidth}
-                          strokeDasharray={style.strokeDasharray}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          opacity={dimmed ? 0.22 : 1}
-                        />
-                        <path
-                          d={d}
-                          fill="none"
-                          stroke="transparent"
-                          strokeWidth={14}
-                          className="pointer-events-auto cursor-help"
-                          onMouseEnter={(e) => onShowEdgeHover(e, payload)}
-                          onMouseMove={(e) => onShowEdgeHover(e, payload)}
-                          onMouseLeave={onHideEdgeHover}
-                        />
-                      </g>
-                    )
-                  })}
-                </g>
-              )
-            })}
-          </>
-        ) : (
-          <>
-            {layout.lines.map((line) => {
-              const midY = line.midY ?? (line.y1 + line.y2) / 2
-              const active =
-                isEdgeHighlighted(line.fromId, line.toId, line.key) ||
-                (line.fromPartnerId ? isEdgeHighlighted(line.fromPartnerId, line.toId, line.key) : false)
-              const dimmed = lineageTrace?.active && !active
-              const style = getEdgeStyle(line.kind, active)
-              const d = buildRoundedStepPath(line.x1, line.y1, line.x2, line.y2, midY, 10)
-              const payload = buildLineageHoverPayload(
-                line.key,
-                line.fromId,
-                line.fromPartnerId,
-                line.toId,
-                line.kind,
-              )
-
-              return (
-                <g key={line.key}>
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={style.stroke}
-                    strokeWidth={style.strokeWidth}
-                    strokeDasharray={style.strokeDasharray}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity={dimmed ? 0.22 : 1}
-                  />
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth={14}
-                    className="pointer-events-auto cursor-help"
-                    onMouseEnter={(e) => onShowEdgeHover(e, payload)}
-                    onMouseMove={(e) => onShowEdgeHover(e, payload)}
-                    onMouseLeave={onHideEdgeHover}
-                  />
-                </g>
-              )
-            })}
-            {layout.unionLines.map((u) => {
-              const active = isEdgeHighlighted(u.partner1Id, u.partner2Id, u.key)
-              const dimmed = lineageTrace?.active && !active
-              const payload = buildUnionHoverPayload(
-                u.key,
-                u.partner1Id,
-                u.partner2Id,
-                u.status,
-                u.bloodLabel,
-              )
-
-              return (
-                <UnionConnector
-                  key={u.key}
-                  isArch={Boolean(u.isArch)}
-                  x1={u.x1}
-                  x2={u.x2}
-                  y={u.y}
-                  dotX={u.dotX}
-                  hostArchX={u.hostArchX}
-                  spouseCenterX={u.spouseCenterX}
-                  cardTopY={u.cardTopY}
-                  archY={u.archY}
-                  status={u.status}
-                  active={active}
-                  dimmed={dimmed}
-                  payload={payload}
-                  onShowHover={onShowEdgeHover}
-                  onHideHover={onHideEdgeHover}
-                />
-              )
-            })}
-          </>
-        )}
+        <g className="tree-hit-layer">
+          {svgModel.hitCorridors.map((hc) => (
+            <path
+              key={hc.key}
+              d={hc.d}
+              data-edge-idx={hc.specIdx}
+              fill="none"
+              stroke="transparent"
+              strokeWidth={hc.width}
+              className="pointer-events-auto cursor-help"
+              onMouseEnter={handleHitPointer}
+              onMouseMove={handleHitPointer}
+              onMouseLeave={onHideEdgeHover}
+            />
+          ))}
+          {svgModel.hitCircles.map((hd) => (
+            <circle
+              key={hd.key}
+              cx={hd.cx}
+              cy={hd.cy}
+              r={12}
+              data-edge-idx={hd.specIdx}
+              fill="transparent"
+              className="pointer-events-auto cursor-help"
+              onMouseEnter={handleHitPointer}
+              onMouseMove={handleHitPointer}
+              onMouseLeave={onHideEdgeHover}
+            />
+          ))}
+        </g>
       </svg>
 
       {/* Cousin marriage / blood relation pills */}
@@ -820,7 +850,7 @@ const TreeScene = memo(function TreeScene({
                   top: `${node.collapseAnchor.y + (node.unions.length === 1 ? 28 : 4)}px`,
                   transform: 'translate(-50%, -50%)',
                 }}
-                className={`absolute z-10 inline-flex h-5 cursor-pointer items-center justify-center rounded-full border px-1.5 font-mono text-[10px] font-semibold shadow-xs transition-all ${
+                className={`absolute z-10 inline-flex h-5 cursor-pointer items-center justify-center rounded-full border px-1.5 font-mono text-[10px] font-semibold transition-colors ${
                   node.isCollapsed
                     ? 'border-primary bg-primary text-white hover:bg-primary-hover'
                     : 'border-border bg-surface text-text-muted opacity-85 hover:border-primary hover:text-primary hover:opacity-100'
@@ -849,7 +879,6 @@ const TreeScene = memo(function TreeScene({
             selected={isSelected}
             highlighted={isHighlighted}
             dimmed={Boolean(dimmed)}
-            zoomTier={zoomTier}
             generation={generationByPersonId?.get(card.person.id)}
             canEdit={canEdit}
             onSelect={onSelectCard}
@@ -889,69 +918,13 @@ export function TreeCanvas({
   registerControls,
 }) {
   const { language, isUrdu, t } = useLanguage()
-  const transformRef = useRef(null)
-  const containerRef = useRef(null)
-  const zoomLabelRef = useRef(null)
   const hoverCardRef = useRef(null)
-  const minimapViewportRef = useRef(null)
-  const transformStateRef = useRef({ scale: 0.85, positionX: 0, positionY: 0 })
-  const containerSizeRef = useRef({ width: 0, height: 0 })
-  const zoomTierRef = useRef('standard')
-  const zoomTierTimerRef = useRef(null)
   const hoveredEdgeKeyRef = useRef('')
-  const isInteractingRef = useRef(false)
-  const interactionTimerRef = useRef(null)
-  const wheelAnimRef = useRef({
-    rafId: null,
-    active: false,
-    targetScale: 0.85,
-    clientX: 0,
-    clientY: 0,
-    rectLeft: 0,
-    rectTop: 0,
-  })
+  const hasFittedInitialRef = useRef(false)
 
-  const [zoomTier, setZoomTier] = useState('standard')
   const [minimapOpen, setMinimapOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
   const [hoveredEdge, setHoveredEdge] = useState(null)
-
-  const syncZoomDisplay = useCallback((scale, immediateTier = false) => {
-    const pct = Math.round(scale * 100)
-    if (zoomLabelRef.current) {
-      const nextText = `${pct}%`
-      if (zoomLabelRef.current.textContent !== nextText) {
-        zoomLabelRef.current.textContent = nextText
-      }
-    }
-    const nextTier = getZoomTier(scale)
-    if (nextTier === zoomTierRef.current) {
-      if (zoomTierTimerRef.current) {
-        window.clearTimeout(zoomTierTimerRef.current)
-        zoomTierTimerRef.current = null
-      }
-      return
-    }
-    if (immediateTier) {
-      if (zoomTierTimerRef.current) {
-        window.clearTimeout(zoomTierTimerRef.current)
-        zoomTierTimerRef.current = null
-      }
-      zoomTierRef.current = nextTier
-      setZoomTier(nextTier)
-      return
-    }
-    if (zoomTierTimerRef.current) {
-      window.clearTimeout(zoomTierTimerRef.current)
-    }
-    zoomTierTimerRef.current = window.setTimeout(() => {
-      zoomTierTimerRef.current = null
-      if (zoomTierRef.current !== nextTier) {
-        zoomTierRef.current = nextTier
-        setZoomTier(nextTier)
-      }
-    }, 130)
-  }, [])
 
   const hideEdgeHover = useCallback(() => {
     if (!hoveredEdgeKeyRef.current) return
@@ -959,72 +932,58 @@ export function TreeCanvas({
     setHoveredEdge(null)
   }, [])
 
-  const beginInteraction = useCallback(() => {
-    if (interactionTimerRef.current) {
-      window.clearTimeout(interactionTimerRef.current)
-      interactionTimerRef.current = null
-    }
-    if (!isInteractingRef.current) {
-      isInteractingRef.current = true
-      containerRef.current?.classList.add('tree-canvas-interacting')
-    }
+  const handleInteractionBegin = useCallback(() => {
+    onHoverPerson?.(null)
     hideEdgeHover()
-  }, [hideEdgeHover])
+  }, [onHoverPerson, hideEdgeHover])
 
-  const scheduleEndInteraction = useCallback((delayMs = 140) => {
-    if (interactionTimerRef.current) {
-      window.clearTimeout(interactionTimerRef.current)
-    }
-    if (delayMs <= 0) {
-      interactionTimerRef.current = null
-      isInteractingRef.current = false
-      containerRef.current?.classList.remove('tree-canvas-interacting')
-      return
-    }
-    interactionTimerRef.current = window.setTimeout(() => {
-      interactionTimerRef.current = null
-      isInteractingRef.current = false
-      containerRef.current?.classList.remove('tree-canvas-interacting')
-    }, delayMs)
-  }, [])
+  const {
+    containerRef,
+    stageRef,
+    sceneRef,
+    zoomLabelRef,
+    minimapViewportRef,
+    transformStateRef,
+    containerSizeRef,
+    isInteractingRef,
+    easeTo,
+    zoomByFactor,
+  } = useViewportCamera({
+    layout,
+    minScale: TREE_MIN_SCALE,
+    maxScale: TREE_MAX_SCALE,
+    initialScale: 0.85,
+    onInteractionBegin: handleInteractionBegin,
+  })
 
-  const stopWheelAnim = useCallback((nextScale) => {
-    const anim = wheelAnimRef.current
-    if (anim.rafId) {
-      window.cancelAnimationFrame(anim.rafId)
-      anim.rafId = null
-    }
-    anim.active = false
-    if (typeof nextScale === 'number') {
-      anim.targetScale = nextScale
-    }
-  }, [])
+  const showEdgeHover = useCallback(
+    (e, payload) => {
+      if (isInteractingRef.current || !containerRef.current) return
+      const rect = containerRef.current.getBoundingClientRect()
+      const x = e.clientX ? e.clientX - rect.left : rect.width / 2
+      const y = e.clientY ? e.clientY - rect.top : rect.height / 2
+      const containerWidth = containerSizeRef.current.width || rect.width
 
-  const showEdgeHover = useCallback((e, payload) => {
-    if (isInteractingRef.current || !containerRef.current) return
-    const rect = containerRef.current.getBoundingClientRect()
-    const x = e.clientX ? e.clientX - rect.left : rect.width / 2
-    const y = e.clientY ? e.clientY - rect.top : rect.height / 2
-    const containerWidth = containerSizeRef.current.width || rect.width
+      if (hoveredEdgeKeyRef.current === payload.edgeKey && hoverCardRef.current) {
+        const pos = getHoverCardPosition(x, y, containerWidth)
+        hoverCardRef.current.style.left = pos.left
+        hoverCardRef.current.style.top = pos.top
+        hoverCardRef.current.style.transform = pos.transform
+        return
+      }
 
-    if (hoveredEdgeKeyRef.current === payload.edgeKey && hoverCardRef.current) {
-      const pos = getHoverCardPosition(x, y, containerWidth)
-      hoverCardRef.current.style.left = pos.left
-      hoverCardRef.current.style.top = pos.top
-      hoverCardRef.current.style.transform = pos.transform
-      return
-    }
-
-    hoveredEdgeKeyRef.current = payload.edgeKey
-    setHoveredEdge({ ...payload, x, y, containerWidth })
-  }, [])
+      hoveredEdgeKeyRef.current = payload.edgeKey
+      setHoveredEdge({ ...payload, x, y, containerWidth })
+    },
+    [isInteractingRef, containerRef, containerSizeRef],
+  )
 
   const handleCardHoverChange = useCallback(
     (personId) => {
       if (isInteractingRef.current && personId) return
       onHoverPerson?.(personId)
     },
-    [onHoverPerson],
+    [isInteractingRef, onHoverPerson],
   )
 
   const buildUnionHoverPayload = useCallback(
@@ -1094,163 +1053,37 @@ export function TreeCanvas({
     [graph, language, t],
   )
 
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const obs = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const nextSize = {
-          width: entry.contentRect.width,
-          height: entry.contentRect.height,
-        }
-        containerSizeRef.current = nextSize
-        applyMinimapViewportAttributes(
-          minimapViewportRef.current,
-          transformStateRef.current,
-          nextSize,
-          layout,
-        )
-      }
-    })
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [layout])
-
-  useEffect(
-    () => () => {
-      if (zoomTierTimerRef.current) window.clearTimeout(zoomTierTimerRef.current)
-      if (interactionTimerRef.current) window.clearTimeout(interactionTimerRef.current)
+  const fitToScreen = useCallback(
+    (immediate = false) => {
+      const container = containerRef.current
+      if (!container || !layout.width || !layout.height) return
+      const rect = container.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      const scaleX = (rect.width - 48) / layout.width
+      const scaleY = (rect.height - 84) / layout.height
+      const nextScale = Math.max(TREE_MIN_SCALE, Math.min(1, Math.min(scaleX, scaleY)))
+      const posX = (rect.width - layout.width * nextScale) / 2
+      const posY = Math.max(58, (rect.height - layout.height * nextScale) / 2)
+      easeTo(posX, posY, nextScale, immediate ? 0 : 210)
     },
-    [],
+    [containerRef, layout.width, layout.height, easeTo],
   )
 
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return undefined
-
-    const stepZoom = () => {
-      const anim = wheelAnimRef.current
-      if (!anim.active) {
-        anim.rafId = null
-        return
-      }
-      const api = transformRef.current
-      if (!api || !containerRef.current) {
-        anim.active = false
-        anim.rafId = null
-        return
-      }
-      const state = api.instance?.state || api.state
-      if (!state) {
-        anim.active = false
-        anim.rafId = null
-        return
-      }
-
-      const cx = anim.clientX - anim.rectLeft
-      const cy = anim.clientY - anim.rectTop
-      const diff = anim.targetScale - state.scale
-
-      let nextScale
-      if (Math.abs(diff) < 0.0008) {
-        nextScale = anim.targetScale
-        anim.active = false
-      } else {
-        nextScale = state.scale + diff * 0.28
-      }
-
-      const ratio = nextScale / (state.scale || 1)
-      const nextX = cx - (cx - state.positionX) * ratio
-      const nextY = cy - (cy - state.positionY) * ratio
-      api.setTransform(nextX, nextY, nextScale, 0)
-
-      if (anim.active) {
-        anim.rafId = window.requestAnimationFrame(stepZoom)
-      } else {
-        anim.rafId = null
-        scheduleEndInteraction(80)
-      }
-    }
-
-    const handleWheel = (e) => {
-      if (e.target instanceof Element && e.target.closest('[data-no-canvas-wheel="true"]')) {
-        return
-      }
-      const api = transformRef.current
-      const state = api?.instance?.state || api?.state
-      if (!api || !state) return
-
-      if (e.cancelable) e.preventDefault()
-      beginInteraction()
-      scheduleEndInteraction(160)
-
-      const deltaPx =
-        e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 360 : e.deltaY
-      const clampedDelta = Math.max(-180, Math.min(180, deltaPx))
-
-      const anim = wheelAnimRef.current
-      if (!anim.active) {
-        anim.targetScale = state.scale
-      }
-      const rect = el.getBoundingClientRect()
-      anim.rectLeft = rect.left
-      anim.rectTop = rect.top
-      anim.targetScale = Math.max(
-        TREE_MIN_SCALE,
-        Math.min(TREE_MAX_SCALE, anim.targetScale * Math.exp(-clampedDelta * 0.0022)),
-      )
-      anim.clientX = e.clientX
-      anim.clientY = e.clientY
-
-      if (!anim.active) {
-        anim.active = true
-        anim.rafId = window.requestAnimationFrame(stepZoom)
-      }
-    }
-
-    el.addEventListener('wheel', handleWheel, { passive: false })
-    return () => {
-      el.removeEventListener('wheel', handleWheel)
-      stopWheelAnim()
-    }
-  }, [stopWheelAnim, beginInteraction, scheduleEndInteraction])
-
-  const fitToScreen = useCallback(() => {
-    const api = transformRef.current
-    const container = containerRef.current
-    if (!api || !container || !layout.width || !layout.height) return
-
-    const rect = container.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    const scaleX = (rect.width - 48) / layout.width
-    const scaleY = (rect.height - 84) / layout.height
-    const nextScale = Math.max(TREE_MIN_SCALE, Math.min(1, Math.min(scaleX, scaleY)))
-    const posX = (rect.width - layout.width * nextScale) / 2
-    const posY = Math.max(58, (rect.height - layout.height * nextScale) / 2)
-    stopWheelAnim(nextScale)
-    api.setTransform(posX, posY, nextScale, 240, 'easeOut')
-    syncZoomDisplay(nextScale, true)
-  }, [layout.width, layout.height, stopWheelAnim, syncZoomDisplay])
-
   const resetToActualSize = useCallback(() => {
-    const api = transformRef.current
     const container = containerRef.current
-    if (!api || !container) return
+    if (!container) return
     const rect = container.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     const targetScale = 1
     const posX = (rect.width - layout.width * targetScale) / 2
     const posY = Math.max(58, (rect.height - layout.height * targetScale) / 2)
-    stopWheelAnim(targetScale)
-    api.setTransform(posX, posY, targetScale, 220, 'easeOut')
-    syncZoomDisplay(targetScale, true)
-  }, [layout.width, layout.height, stopWheelAnim, syncZoomDisplay])
+    easeTo(posX, posY, targetScale, 200)
+  }, [containerRef, layout.width, layout.height, easeTo])
 
   const focusPoint = useCallback(
     (x, y, preferredScale = 0.95) => {
-      const api = transformRef.current
       const container = containerRef.current
-      if (!api || !container) return
+      if (!container) return
       const rect = container.getBoundingClientRect()
       if (!rect.width || !rect.height) return
       const targetScale = preferredScale
@@ -1258,125 +1091,72 @@ export function TreeCanvas({
         hasInspectorOpen && rect.width >= 1024 ? (rect.width - 376) / 2 : rect.width / 2
       const posX = horizontalCenter - x * targetScale
       const posY = rect.height / 2 - y * targetScale
-      stopWheelAnim(targetScale)
-      api.setTransform(posX, posY, targetScale, 260, 'easeOut')
-      syncZoomDisplay(targetScale, true)
+      easeTo(posX, posY, targetScale, 230, horizontalCenter, rect.height / 2)
     },
-    [hasInspectorOpen, stopWheelAnim, syncZoomDisplay],
+    [containerRef, hasInspectorOpen, easeTo],
   )
 
   useEffect(() => {
     registerControls?.({
-      zoomIn: () => {
-        stopWheelAnim()
-        transformRef.current?.zoomIn(0.18, 160, 'easeOut')
-      },
-      zoomOut: () => {
-        stopWheelAnim()
-        transformRef.current?.zoomOut(0.18, 160, 'easeOut')
-      },
+      zoomIn: () => zoomByFactor(1.22),
+      zoomOut: () => zoomByFactor(1 / 1.22),
       resetToActualSize,
       fitToScreen,
       focusPoint,
     })
-  }, [registerControls, fitToScreen, resetToActualSize, focusPoint, stopWheelAnim])
+  }, [registerControls, zoomByFactor, fitToScreen, resetToActualSize, focusPoint])
 
   useEffect(() => {
-    const timer = window.setTimeout(fitToScreen, 60)
+    const timer = window.setTimeout(() => {
+      const immediate = !hasFittedInitialRef.current
+      hasFittedInitialRef.current = true
+      fitToScreen(immediate)
+    }, 60)
     return () => window.clearTimeout(timer)
   }, [fitToScreen, mode])
 
   const handlePanToCanvasPoint = useCallback(
     (cx, cy) => focusPoint(cx, cy, transformStateRef.current.scale || 0.85),
-    [focusPoint],
+    [focusPoint, transformStateRef],
   )
 
   return (
     <div
       ref={containerRef}
+      tabIndex={0}
       onClick={() => onClearSelection?.()}
       onMouseLeave={hideEdgeHover}
-      className="tree-canvas-grid relative h-full min-h-[480px] w-full flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
+      className="tree-canvas-grid relative h-full min-h-[480px] w-full flex-1 cursor-grab overflow-hidden outline-none select-none active:cursor-grabbing"
     >
-      <TransformWrapper
-        ref={transformRef}
-        minScale={TREE_MIN_SCALE}
-        maxScale={TREE_MAX_SCALE}
-        initialScale={0.85}
-        centerOnInit={false}
-        limitToBounds={false}
-        disablePadding
-        wheel={{ disabled: true }}
-        zoomAnimation={{ disabled: false, size: 0, animationTime: 160 }}
-        pinch={{ step: 4 }}
-        doubleClick={{ disabled: true }}
-        keyboard={{ disabled: false, zoomStep: 0.08, panStep: 60 }}
-        panning={{ velocityDisabled: false }}
-        onPanningStart={() => {
-          stopWheelAnim()
-          hideEdgeHover()
-        }}
-        onPanning={(ref) => {
-          if (ref.instance?.panGesture?.isDrag) {
-            beginInteraction()
-          }
-        }}
-        onPanningStop={() => {
-          if (isInteractingRef.current) {
-            scheduleEndInteraction(60)
-          }
-        }}
-        onInit={(ref) => {
-          transformStateRef.current = { ...ref.state }
-          syncZoomDisplay(ref.state.scale, true)
-          wheelAnimRef.current.targetScale = ref.state.scale
-          applyMinimapViewportAttributes(
-            minimapViewportRef.current,
-            transformStateRef.current,
-            containerSizeRef.current,
-            layout,
-          )
-        }}
-        onTransform={(_ref, state) => {
-          transformStateRef.current = state
-          syncZoomDisplay(state.scale)
-          applyMinimapViewportAttributes(
-            minimapViewportRef.current,
-            state,
-            containerSizeRef.current,
-            layout,
-          )
-        }}
+      <div
+        ref={stageRef}
+        className="tree-stage"
+        style={{ width: `${layout.width}px`, height: `${layout.height}px` }}
       >
-        <TransformComponent
-          wrapperStyle={{ width: '100%', height: '100%' }}
-          contentStyle={{ width: `${layout.width}px`, height: `${layout.height}px` }}
-        >
-          <TreeScene
-            mode={mode}
-            layout={layout}
-            zoomTier={zoomTier}
-            selectedPersonId={selectedPersonId}
-            highlightedPersonId={highlightedPersonId}
-            lineageTrace={lineageTrace}
-            hoveredEdgeKey={hoveredEdge?.edgeKey || ''}
-            generationByPersonId={generationByPersonId}
-            canEdit={canEdit}
-            buildUnionHoverPayload={buildUnionHoverPayload}
-            buildLineageHoverPayload={buildLineageHoverPayload}
-            onShowEdgeHover={showEdgeHover}
-            onHideEdgeHover={hideEdgeHover}
-            onSelectCard={onSelectCard}
-            onDoubleClickCard={onDoubleClickCard}
-            onHoverPerson={handleCardHoverChange}
-            onFocusPerson={onFocusPerson}
-            onOpenProfile={onOpenProfile}
-            onOpenPhoto={onOpenPhoto}
-            onQuickAdd={onQuickAdd}
-            onToggleCollapseHost={onToggleCollapseHost}
-          />
-        </TransformComponent>
-      </TransformWrapper>
+        <TreeScene
+          sceneRef={sceneRef}
+          mode={mode}
+          layout={layout}
+          selectedPersonId={selectedPersonId}
+          highlightedPersonId={highlightedPersonId}
+          lineageTrace={lineageTrace}
+          hoveredEdgeKey={hoveredEdge?.edgeKey || ''}
+          generationByPersonId={generationByPersonId}
+          canEdit={canEdit}
+          buildUnionHoverPayload={buildUnionHoverPayload}
+          buildLineageHoverPayload={buildLineageHoverPayload}
+          onShowEdgeHover={showEdgeHover}
+          onHideEdgeHover={hideEdgeHover}
+          onSelectCard={onSelectCard}
+          onDoubleClickCard={onDoubleClickCard}
+          onHoverPerson={handleCardHoverChange}
+          onFocusPerson={onFocusPerson}
+          onOpenProfile={onOpenProfile}
+          onOpenPhoto={onOpenPhoto}
+          onQuickAdd={onQuickAdd}
+          onToggleCollapseHost={onToggleCollapseHost}
+        />
+      </div>
 
       {/* Screen-space Relation Hover Dialog (crisp at any zoom level!) */}
       <RelationHoverCard
@@ -1386,7 +1166,9 @@ export function TreeCanvas({
 
       {/* Bottom-Left: Quick Lines & Relations Key + Full Guide Launcher */}
       <div
-        className="absolute bottom-3 left-3 z-20 flex flex-col items-start"
+        data-canvas-overlay="true"
+        data-no-canvas-wheel="true"
+        className="tree-overlay-bar absolute bottom-3 left-3 z-20 flex flex-col items-start"
         onClick={(e) => e.stopPropagation()}
       >
         {legendOpen ? (
@@ -1423,7 +1205,9 @@ export function TreeCanvas({
 
       {/* Bottom-Right: Minimap + Zoom Controls */}
       <div
-        className={`absolute bottom-3 z-20 flex flex-col items-end transition-all duration-200 ${
+        data-canvas-overlay="true"
+        data-no-canvas-wheel="true"
+        className={`tree-overlay-bar absolute bottom-3 z-20 flex flex-col items-end transition-all duration-200 ${
           hasInspectorOpen ? 'right-3 lg:right-[384px]' : 'right-3'
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -1441,10 +1225,7 @@ export function TreeCanvas({
         <div className="flex items-center gap-0.5 rounded-2xl border border-border bg-surface p-1 shadow-sm">
           <button
             type="button"
-            onClick={() => {
-              stopWheelAnim()
-              transformRef.current?.zoomOut(0.18, 160, 'easeOut')
-            }}
+            onClick={() => zoomByFactor(1 / 1.22)}
             aria-label="Zoom out"
             title="Zoom out"
             className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
@@ -1455,16 +1236,15 @@ export function TreeCanvas({
             type="button"
             onClick={resetToActualSize}
             title="Reset zoom to 100%"
-            className="inline-flex h-8 min-w-[48px] cursor-pointer items-center justify-center rounded-xl px-2 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+            className="inline-flex h-8 w-[52px] cursor-pointer items-center justify-center rounded-xl px-1.5 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted"
           >
-            <span ref={zoomLabelRef}>85%</span>
+            <span ref={zoomLabelRef} className="tree-zoom-readout inline-block w-full text-center">
+              85%
+            </span>
           </button>
           <button
             type="button"
-            onClick={() => {
-              stopWheelAnim()
-              transformRef.current?.zoomIn(0.18, 160, 'easeOut')
-            }}
+            onClick={() => zoomByFactor(1.22)}
             aria-label="Zoom in"
             title="Zoom in"
             className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
@@ -1474,7 +1254,7 @@ export function TreeCanvas({
           <div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
           <button
             type="button"
-            onClick={fitToScreen}
+            onClick={() => fitToScreen(false)}
             title="Fit tree to screen"
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
           >

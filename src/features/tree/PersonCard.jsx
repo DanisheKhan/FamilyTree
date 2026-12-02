@@ -10,7 +10,6 @@ export const PersonCard = memo(function PersonCard({
   selected = false,
   highlighted = false,
   dimmed = false,
-  zoomTier = 'standard',
   generation,
   canEdit = false,
   onSelect,
@@ -41,7 +40,7 @@ export const PersonCard = memo(function PersonCard({
       : highlighted
         ? 'border-[1.5px] border-accent bg-surface ring-2 ring-accent/20'
         : isDeceased
-          ? 'border border-border/80 bg-surface-deceased/95 hover:border-primary/40 hover:shadow-sm'
+          ? 'border border-border/80 bg-surface-deceased hover:border-primary/40 hover:shadow-sm'
           : 'border border-border/90 bg-surface hover:border-primary/45 hover:shadow-md'
 
   const crestBg = isDeceased
@@ -95,11 +94,11 @@ export const PersonCard = memo(function PersonCard({
         style={{
           boxShadow: selected || isCenter ? 'var(--shadow-card-hover)' : 'var(--shadow-card)',
         }}
-        className={`relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-t-[28px] rounded-b-[16px] text-center transition-[border-color,box-shadow] duration-150 ${borderClasses}`}
+        className={`relative flex h-full w-full cursor-pointer flex-col rounded-t-[28px] rounded-b-[16px] text-center transition-[border-color,box-shadow] duration-150 ${borderClasses}`}
       >
         {/* Top Heritage Crest Band with symmetric wings around the portrait medallion */}
         <div
-          className="relative flex h-9 shrink-0 items-center justify-between border-b border-border/50 px-3"
+          className="relative flex h-9 shrink-0 items-center justify-between rounded-t-[27px] border-b border-border/50 px-3"
           style={{ backgroundColor: crestBg }}
         >
           {/* Subtle top gender accent bar */}
@@ -117,13 +116,13 @@ export const PersonCard = memo(function PersonCard({
               >
                 {t('focus')}
               </span>
-            ) : genNumber && zoomTier !== 'compact' ? (
-              <span className="font-mono text-[10px] font-semibold text-text-muted/80 transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0">
+            ) : genNumber ? (
+              <span className="tree-card-gen font-mono text-[10px] font-semibold text-text-muted/80 transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0">
                 G{genNumber}
               </span>
             ) : null}
 
-            <div className="pointer-events-none absolute left-0 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+            <div className="tree-card-actions pointer-events-none absolute left-0 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
               {!isCenter ? (
                 <button
                   type="button"
@@ -133,7 +132,7 @@ export const PersonCard = memo(function PersonCard({
                     e.stopPropagation()
                     onFocusPerson?.(person.id)
                   }}
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-surface/90 text-text-muted shadow-xs ring-1 ring-border/70 transition-colors hover:bg-surface hover:text-primary"
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted transition-colors hover:border-primary/40 hover:text-primary"
                 >
                   <Crosshair className="h-3 w-3" />
                 </button>
@@ -146,7 +145,7 @@ export const PersonCard = memo(function PersonCard({
                   e.stopPropagation()
                   onOpenProfile?.(person.id)
                 }}
-                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-surface/90 text-text-muted shadow-xs ring-1 ring-border/70 transition-colors hover:bg-surface hover:text-primary"
+                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted transition-colors hover:border-primary/40 hover:text-primary"
               >
                 <ExternalLink className="h-3 w-3" />
               </button>
@@ -163,7 +162,7 @@ export const PersonCard = memo(function PersonCard({
             ) : null}
 
             {canEdit ? (
-              <div className="pointer-events-none absolute right-0 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+              <div className="tree-card-actions pointer-events-none absolute right-0 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
                 <button
                   type="button"
                   title={`Upload photo for ${person.first_name}`}
@@ -172,7 +171,7 @@ export const PersonCard = memo(function PersonCard({
                     e.stopPropagation()
                     onOpenPhoto?.(person.id)
                   }}
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-surface/90 text-text-muted shadow-xs ring-1 ring-border/70 transition-colors hover:bg-surface hover:text-primary"
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted transition-colors hover:border-primary/40 hover:text-primary"
                 >
                   <Camera className="h-3 w-3" />
                 </button>
@@ -184,7 +183,7 @@ export const PersonCard = memo(function PersonCard({
                     e.stopPropagation()
                     onQuickAdd?.(person.id)
                   }}
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-primary text-white shadow-xs transition-colors hover:bg-primary-hover"
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary-hover"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -194,7 +193,7 @@ export const PersonCard = memo(function PersonCard({
         </div>
 
         {/* Centered Circular Portrait Medallion straddling the crest seam */}
-        <div className="pointer-events-auto absolute top-2 left-1/2 z-10 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-surface shadow-xs ring-1 ring-border/60">
+        <div className="pointer-events-auto absolute top-2 left-1/2 z-10 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-surface ring-1 ring-border/70">
           <Avatar person={person} size="card" circle showStatusDot previewOnClick />
         </div>
 
@@ -209,9 +208,9 @@ export const PersonCard = memo(function PersonCard({
           className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-start px-3 pt-[26px] pb-2.5 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <div
-            className={`w-full truncate tracking-[-0.01em] ${
-              zoomTier === 'compact' ? 'text-[14px] font-bold' : 'text-[13.5px] font-semibold'
-            } ${isDeceased ? 'text-text-muted' : 'text-text'}`}
+            className={`tree-card-name w-full truncate text-[13.5px] font-semibold tracking-[-0.01em] ${
+              isDeceased ? 'text-text-muted' : 'text-text'
+            }`}
           >
             {getFullName(person)}
           </div>
@@ -221,8 +220,8 @@ export const PersonCard = memo(function PersonCard({
               {formatLifespan(person)}
             </span>
 
-            {zoomTier !== 'compact' && locationOrRole ? (
-              <span className="truncate capitalize text-text-muted/85">
+            {locationOrRole ? (
+              <span className="tree-card-location truncate capitalize text-text-muted/85">
                 · {locationOrRole}
               </span>
             ) : null}
@@ -232,12 +231,12 @@ export const PersonCard = memo(function PersonCard({
             <div className={`mt-0.5 w-full truncate text-[10px] font-medium text-accent ${isUrdu ? 'font-urdu text-xs' : ''}`}>
               {localizedCanonical} ↗
             </div>
-          ) : lineageKind && lineageKind !== 'biological' && zoomTier !== 'compact' ? (
-            <div className={`mt-0.5 inline-flex items-center rounded-full bg-warning/12 px-2 text-[9.5px] font-medium capitalize text-warning ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.45]' : 'py-0'}`}>
+          ) : lineageKind && lineageKind !== 'biological' ? (
+            <div className={`tree-card-lineage mt-0.5 inline-flex items-center rounded-full bg-warning/12 px-2 text-[9.5px] font-medium capitalize text-warning ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.45]' : 'py-0'}`}>
               {translateLineageKind(language, lineageKind)}
             </div>
-          ) : zoomTier === 'detailed' && detailedSubline ? (
-            <div className="mt-0.5 w-full truncate text-[10px] text-text-muted/80">
+          ) : detailedSubline ? (
+            <div className="tree-card-subline mt-0.5 w-full truncate text-[10px] text-text-muted/80">
               {detailedSubline}
             </div>
           ) : null}

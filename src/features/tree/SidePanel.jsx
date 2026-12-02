@@ -136,7 +136,7 @@ export function SidePanel({
   return (
     <aside
       aria-label={`Inspector for ${getFullName(person)}`}
-      className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface/98 shadow-2xl backdrop-blur-sm lg:rounded-2xl"
+      className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl lg:rounded-2xl"
     >
       {/* Mobile sheet grab handle */}
       <div className="flex justify-center pt-2 lg:hidden" aria-hidden="true">
