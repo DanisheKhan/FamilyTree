@@ -55,7 +55,7 @@ function DepthSelector({ generationsCount, maxDepth, onChange }) {
       </button>
 
       {open ? (
-        <div className="absolute top-full left-0 z-40 mt-1.5 w-44 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-lg">
+        <div className="absolute top-full left-0 z-40 mt-1.5 w-44 space-y-0.5 overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-xl">
           {options.map((opt) => {
             const isSelected = opt.value === maxDepth
             return (
@@ -66,8 +66,10 @@ function DepthSelector({ generationsCount, maxDepth, onChange }) {
                   onChange(opt.value)
                   setOpen(false)
                 }}
-                className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors hover:bg-surface-muted ${
-                  isSelected ? 'bg-surface-muted/70 font-semibold text-primary' : 'text-text'
+                className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors ${
+                  isSelected
+                    ? 'bg-primary/10 font-semibold text-primary'
+                    : 'text-text hover:bg-surface-muted'
                 }`}
               >
                 <span>{opt.label}</span>

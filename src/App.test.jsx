@@ -307,11 +307,19 @@ describe('Khan Family Tree role access and redesigned screens', () => {
     expect(screen.getByRole('button', { name: 'Save & Return to Tree' })).toBeInTheDocument()
     expect(screen.getByLabelText(/Last name/)).toHaveValue('Khan')
 
+    // Custom styled dropdown for Parent relationship kind renders a floating listbox (not native menu)
+    const relKindBtn = screen.getByRole('button', { name: 'Biological' })
+    fireEvent.click(relKindBtn)
+    const relListbox = screen.getByRole('listbox')
+    fireEvent.click(within(relListbox).getByRole('option', { name: 'Adopted' }))
+    expect(screen.getByRole('button', { name: 'Adopted' })).toBeInTheDocument()
+
     // Switching quick relation to Spouse flips default gender and clears family last name
     fireEvent.click(screen.getByRole('button', { name: 'Spouse' }))
     expect(screen.getByRole('heading', { name: 'Add spouse of Farhan Khan' })).toBeInTheDocument()
     expect(screen.getByLabelText(/Last name/)).toHaveValue('')
     expect(screen.getByLabelText(/Gender/)).toHaveValue('female')
+    expect(screen.getByRole('button', { name: 'Female' })).toBeInTheDocument()
 
     // Toggling to Link existing person hides create fields and reveals link actions
     fireEvent.click(screen.getByRole('button', { name: 'Link existing person' }))

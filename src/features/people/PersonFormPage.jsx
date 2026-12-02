@@ -311,6 +311,7 @@ function PersonFormEditor({
   }, [isQuickLinkMode, quickMode, setFocus])
 
   const birthPrecision = useWatch({ control, name: 'birth_precision' })
+  const genderValue = useWatch({ control, name: 'gender' })
   const isLiving = useWatch({ control, name: 'is_living' })
   const birthInput = useWatch({ control, name: 'birth_input' })
   const deathDate = useWatch({ control, name: 'death_date' })
@@ -1302,7 +1303,7 @@ function PersonFormEditor({
             </Field>
 
             <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('gender')}</span>} htmlFor="gender" required error={errors.gender?.message}>
-              <Select id="gender" {...register('gender')}>
+              <Select id="gender" value={genderValue} {...register('gender')}>
                 <option value="male">{t('male')}</option>
                 <option value="female">{t('female')}</option>
               </Select>
@@ -1315,6 +1316,7 @@ function PersonFormEditor({
             >
               <Select
                 id="birth_precision"
+                value={birthPrecision}
                 {...register('birth_precision', {
                   onChange: () => setValue('birth_input', ''),
                 })}
