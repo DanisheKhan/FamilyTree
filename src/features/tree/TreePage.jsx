@@ -381,7 +381,7 @@ export function TreePage() {
                 className={`fixed inset-x-0 bottom-0 z-30 transition-transform duration-150 lg:absolute lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:max-h-none lg:w-[360px] ${
                   editingPerson || quickLinkPerson
                     ? 'h-[88dvh] max-h-[88dvh]'
-                    : 'h-[56dvh] max-h-[540px]'
+                    : 'h-[72dvh] max-h-[760px]'
                 }`}
               >
                 {editingPerson ? (

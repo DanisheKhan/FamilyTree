@@ -1192,7 +1192,7 @@ export function TreeCanvas({
       const horizontalCenter =
         hasInspectorOpen && rect.width >= 1024 ? (rect.width - 376) / 2 : rect.width / 2
       const verticalCenter =
-        hasInspectorOpen && rect.width < 1024 ? rect.height * 0.23 : rect.height / 2
+        hasInspectorOpen && rect.width < 1024 ? rect.height * 0.16 : rect.height / 2
       const posX = horizontalCenter - x * targetScale
       const posY = verticalCenter - y * targetScale
       easeTo(posX, posY, targetScale, 230, horizontalCenter, verticalCenter)

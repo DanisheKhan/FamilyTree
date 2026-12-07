@@ -230,72 +230,73 @@ export function SidePanel({
         ) : null}
       </div>
 
-      {/* Editor Quick-Link Bar directly on the Tree */}
-      {canEdit ? (
-        <div className="shrink-0 border-b border-border bg-surface-muted/35 px-4 py-2.5">
-          <p className={`eyebrow text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
-            {t('quickLink')}
-          </p>
-          <div className="mt-2 grid grid-cols-2 gap-1.5">
-            {[
-              { type: 'child', icon: UserPlus, label: t('child') },
-              { type: 'spouse', icon: Heart, label: t('spouse') },
-              { type: 'parent', icon: Plus, label: t('parent') },
-              { type: 'sibling', icon: Users, label: t('sibling') },
-            ].map((item) => {
-              const Icon = item.icon
-              return (
-                <button
-                  key={item.type}
-                  type="button"
-                  onClick={() => onOpenRelModal?.(item.type)}
-                  className={`inline-flex h-8.5 cursor-pointer items-center justify-start gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-primary/45 hover:bg-surface-muted/70 ${isUrdu ? 'font-urdu text-[12px] leading-[1.35]' : ''}`}
-                >
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Icon className="h-3 w-3" />
-                  </span>
-                  <span className="truncate">{item.label}</span>
-                </button>
-              )
-            })}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:flex lg:flex-col lg:overflow-hidden">
+        {/* Editor Quick-Link Bar directly on the Tree */}
+        {canEdit ? (
+          <div className="shrink-0 border-b border-border bg-surface-muted/35 px-4 py-2.5">
+            <p className={`eyebrow text-[10px] ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
+              {t('quickLink')}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {[
+                { type: 'child', icon: UserPlus, label: t('child') },
+                { type: 'spouse', icon: Heart, label: t('spouse') },
+                { type: 'parent', icon: Plus, label: t('parent') },
+                { type: 'sibling', icon: Users, label: t('sibling') },
+              ].map((item) => {
+                const Icon = item.icon
+                return (
+                  <button
+                    key={item.type}
+                    type="button"
+                    onClick={() => onOpenRelModal?.(item.type)}
+                    className={`inline-flex h-8.5 cursor-pointer items-center justify-start gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-primary/45 hover:bg-surface-muted/70 ${isUrdu ? 'font-urdu text-[12px] leading-[1.35]' : ''}`}
+                  >
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <Icon className="h-3 w-3" />
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Overview / Family Tabs (sticky on mobile scroll, pinned on desktop) */}
+        <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-surface px-4 py-2 lg:static">
+          <div className="grid grid-cols-2 rounded-xl border border-border bg-surface-muted/70 p-0.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab('overview')}
+              className={`h-7 cursor-pointer rounded-lg text-xs font-medium transition-colors ${
+                isUrdu ? 'font-urdu text-sm leading-none' : ''
+              } ${
+                activeTab === 'overview'
+                  ? 'bg-surface font-semibold text-text shadow-xs'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              {t('overview')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('family')}
+              className={`h-7 cursor-pointer rounded-lg text-xs font-medium transition-colors ${
+                isUrdu ? 'font-urdu text-sm leading-none' : ''
+              } ${
+                activeTab === 'family'
+                  ? 'bg-surface font-semibold text-text shadow-xs'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              {t('family')} ({totalRelatives})
+            </button>
           </div>
         </div>
-      ) : null}
 
-      {/* Overview / Family Tabs */}
-      <div className="shrink-0 border-b border-border px-4 py-2">
-        <div className="grid grid-cols-2 rounded-xl border border-border bg-surface-muted/70 p-0.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('overview')}
-            className={`h-7 cursor-pointer rounded-lg text-xs font-medium transition-colors ${
-              isUrdu ? 'font-urdu text-sm leading-none' : ''
-            } ${
-              activeTab === 'overview'
-                ? 'bg-surface font-semibold text-text shadow-xs'
-                : 'text-text-muted hover:text-text'
-            }`}
-          >
-            {t('overview')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('family')}
-            className={`h-7 cursor-pointer rounded-lg text-xs font-medium transition-colors ${
-              isUrdu ? 'font-urdu text-sm leading-none' : ''
-            } ${
-              activeTab === 'family'
-                ? 'bg-surface font-semibold text-text shadow-xs'
-                : 'text-text-muted hover:text-text'
-            }`}
-          >
-            {t('family')} ({totalRelatives})
-          </button>
-        </div>
-      </div>
-
-      {/* Tab Body */}
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5 text-sm">
+        {/* Tab Body */}
+        <div className="space-y-4 px-4 py-3.5 text-sm lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {activeTab === 'overview' ? (
           <>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border/80 bg-surface-muted/45 p-3 text-xs">
@@ -483,6 +484,7 @@ export function SidePanel({
             ) : null}
           </div>
         )}
+        </div>
       </div>
 
       {/* Footer Actions */}
