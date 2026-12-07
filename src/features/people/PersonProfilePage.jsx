@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Calendar,
   Camera,
+  Code2,
   GitFork,
   Heart,
   Pencil,
@@ -79,7 +80,8 @@ export function PersonProfilePage() {
   const navigate = useNavigate()
   const { canEdit, isAdmin } = useSession()
   const { persons, graph, isLoading } = useFamilyData()
-  const { generationByPersonId, openRelationFinder, openRelativesDirectory } = useTreeView()
+  const { generationByPersonId, creatorPersonId, openRelationFinder, openRelativesDirectory } =
+    useTreeView()
   const { isUrdu, language, t } = useLanguage()
   const { removeParentChildLink } = useLinkMutations()
   const { deleteUnion } = useUnionMutations()
@@ -293,6 +295,15 @@ export function PersonProfilePage() {
                 {generation ? (
                   <Badge tone="primary" className={isUrdu ? 'font-urdu text-xs' : ''}>
                     {t('generationN', { count: generation })}
+                  </Badge>
+                ) : null}
+                {creatorPersonId && person.id === creatorPersonId ? (
+                  <Badge
+                    tone="warning"
+                    className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap ${isUrdu ? 'font-urdu text-xs' : ''}`}
+                  >
+                    <Code2 className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{t('creatorBadge')}</span>
                   </Badge>
                 ) : null}
               </div>

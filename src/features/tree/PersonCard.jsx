@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Camera, Crosshair, ExternalLink, Link2, Plus } from 'lucide-react'
+import { Camera, Code2, Crosshair, ExternalLink, Link2, Plus } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { formatLifespan, getFullName } from '../../lib/format'
 import { translateLineageKind } from '../i18n/translations'
@@ -9,6 +9,7 @@ export const PersonCard = memo(function PersonCard({
   card,
   selected = false,
   highlighted = false,
+  isCreator = false,
   dimmed = false,
   generation,
   canEdit = false,
@@ -33,22 +34,32 @@ export const PersonCard = memo(function PersonCard({
       : t('underBranch', { name: branchOwnerName })
     : ''
 
+  const showCreatorAccent = isCreator && !isLinkedDuplicate
+
   const borderClasses = isLinkedDuplicate
     ? 'border-[1.5px] border-dashed border-primary/50 bg-surface-duplicate hover:border-primary'
     : selected || isCenter
       ? 'border-[1.5px] border-primary bg-surface ring-2 ring-primary/15'
       : highlighted
         ? 'border-[1.5px] border-accent bg-surface ring-2 ring-accent/20'
-        : isDeceased
-          ? 'border border-border/80 bg-surface-deceased hover:border-primary/40 hover:shadow-sm'
-          : 'border border-border/90 bg-surface hover:border-primary/45 hover:shadow-md'
+        : showCreatorAccent
+          ? 'border-[1.5px] border-warning/70 bg-[#FFFDF7] ring-2 ring-warning/20 hover:border-warning hover:shadow-md'
+          : isDeceased
+            ? 'border border-border/80 bg-surface-deceased hover:border-primary/40 hover:shadow-sm'
+            : 'border border-border/90 bg-surface hover:border-primary/45 hover:shadow-md'
 
-  const crestBg = isDeceased
-    ? 'var(--surface-muted)'
+  const crestBg = showCreatorAccent
+    ? '#FEF4DC'
+    : isDeceased
+      ? 'var(--surface-muted)'
+      : isFemale
+        ? 'var(--female-tint)'
+        : 'var(--male-tint)'
+  const genderBarColor = showCreatorAccent
+    ? 'var(--warning)'
     : isFemale
-      ? 'var(--female-tint)'
-      : 'var(--male-tint)'
-  const genderBarColor = isFemale ? 'var(--female-bar)' : 'var(--male-bar)'
+      ? 'var(--female-bar)'
+      : 'var(--male-bar)'
 
   const locationOrRole = isLinkedDuplicate
     ? null
@@ -230,6 +241,11 @@ export const PersonCard = memo(function PersonCard({
           {isLinkedDuplicate && localizedCanonical ? (
             <div className={`mt-0.5 w-full truncate text-[10px] font-medium text-accent ${isUrdu ? 'font-urdu text-xs' : ''}`}>
               {localizedCanonical} ↗
+            </div>
+          ) : showCreatorAccent ? (
+            <div className={`mt-0.5 inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border border-warning/35 bg-warning/15 px-2 text-[9.5px] font-semibold text-[#8A5A00] ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.4]' : 'py-0'}`}>
+              <Code2 className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">{t('creatorBadge')}</span>
             </div>
           ) : lineageKind && lineageKind !== 'biological' ? (
             <div className={`tree-card-lineage mt-0.5 inline-flex items-center rounded-full bg-warning/12 px-2 text-[9.5px] font-medium capitalize text-warning ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-[10px] leading-[1.45]' : 'py-0'}`}>

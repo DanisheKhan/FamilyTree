@@ -96,6 +96,8 @@ export function TreePage() {
     error,
     viewMode,
     defaultRootId,
+    creatorPersonId,
+    creatorPerson,
     activeRootId,
     activeFocusId,
     activeSelectedId,
@@ -118,6 +120,7 @@ export function TreePage() {
     locatePerson,
     handleSelectCard,
     handleDoubleClickCard,
+    handleJumpSearch,
     registerControls,
     openGuide,
   } = useTreeView()
@@ -315,6 +318,8 @@ export function TreePage() {
             layout={layout}
             selectedPersonId={activeSelectedId}
             highlightedPersonId={highlightedPersonId}
+            creatorPersonId={creatorPersonId}
+            creatorPerson={creatorPerson}
             lineageTrace={lineageTrace}
             generationByPersonId={generationByPersonId}
             canEdit={canEdit}
@@ -329,6 +334,7 @@ export function TreePage() {
             onToggleCollapseHost={toggleCollapseHost}
             onClearSelection={handleClearSelection}
             onOpenGuide={openGuide}
+            onSelectCreator={handleJumpSearch}
             registerControls={registerControls}
           />
 
@@ -444,6 +450,7 @@ export function TreePage() {
                     person={selectedPerson}
                     graph={graph}
                     generation={generationByPersonId.get(selectedPerson.id)}
+                    isCreator={Boolean(creatorPersonId && selectedPerson.id === creatorPersonId)}
                     canEdit={canEdit}
                     onClose={() => {
                       setEditingPersonId('')

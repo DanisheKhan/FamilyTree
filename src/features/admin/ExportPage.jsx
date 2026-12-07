@@ -33,7 +33,7 @@ export function ExportPage() {
           .order('created_at', { ascending: true }),
         supabase
           .from('app_settings')
-          .select('id, default_root_person_id, updated_at')
+          .select('id, default_root_person_id, creator_person_id, updated_at')
           .eq('id', 1)
           .maybeSingle(),
       ])

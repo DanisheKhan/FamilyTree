@@ -54,7 +54,7 @@ export async function fetchFamilyDataset() {
     ]),
     supabase
       .from('app_settings')
-      .select('id, default_root_person_id, updated_at')
+      .select('id, default_root_person_id, creator_person_id, updated_at')
       .eq('id', 1)
       .maybeSingle(),
   ])
@@ -65,7 +65,7 @@ export async function fetchFamilyDataset() {
     persons,
     unions,
     parentChild,
-    settings: settingsRes.data || { id: 1, default_root_person_id: null },
+    settings: settingsRes.data || { id: 1, default_root_person_id: null, creator_person_id: null },
   }
 }
 
@@ -87,7 +87,11 @@ export function useFamilyData() {
     persons: query.data?.persons ?? [],
     unions: query.data?.unions ?? [],
     parentChild: query.data?.parentChild ?? [],
-    settings: query.data?.settings ?? { id: 1, default_root_person_id: null },
+    settings: query.data?.settings ?? {
+      id: 1,
+      default_root_person_id: null,
+      creator_person_id: null,
+    },
     graph,
   }
 }

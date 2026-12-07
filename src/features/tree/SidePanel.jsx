@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Camera,
+  Code2,
   ExternalLink,
   Heart,
   LocateFixed,
@@ -56,6 +57,7 @@ export function SidePanel({
   person,
   graph,
   generation,
+  isCreator = false,
   canEdit,
   onClose,
   onLocate,
@@ -149,69 +151,83 @@ export function SidePanel({
       </div>
 
       {/* Header */}
-      <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 pt-3 pb-3.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="relative shrink-0">
-            <Avatar person={person} size="lg" showStatusDot previewOnClick />
-            {canEdit && onOpenPhotoModal ? (
+      <div className="shrink-0 border-b border-border px-4 pt-3 pb-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative shrink-0">
+              <Avatar person={person} size="lg" showStatusDot previewOnClick />
+              {canEdit && onOpenPhotoModal ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenPhotoModal(person.id)}
+                  title="Upload or change photo"
+                  aria-label={`Upload photo for ${getFullName(person)}`}
+                  className="absolute -right-1 -top-1 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted shadow-xs transition-colors hover:border-primary hover:text-primary"
+                >
+                  <Camera className="h-2.5 w-2.5" />
+                </button>
+              ) : null}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h3 className="truncate text-base font-semibold text-text">{getFullName(person)}</h3>
+                {generation ? (
+                  <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+                    G{generation}
+                  </span>
+                ) : null}
+              </div>
+              {person.nickname ? (
+                <p className="truncate text-xs text-text-muted">&ldquo;{person.nickname}&rdquo;</p>
+              ) : null}
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <Badge
+                  tone={person.is_living ? 'living' : 'deceased'}
+                  className={isUrdu ? 'font-urdu pt-0.5 pb-1 text-[11px] leading-[1.5]' : ''}
+                >
+                  {person.is_living ? t('living') : t('deceased')}
+                </Badge>
+                {ageLabel ? (
+                  <span className="font-mono text-[11px] text-text-muted">{ageLabel}</span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {onLocate ? (
               <button
                 type="button"
-                onClick={() => onOpenPhotoModal(person.id)}
-                title="Upload or change photo"
-                aria-label={`Upload photo for ${getFullName(person)}`}
-                className="absolute -right-1 -top-1 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted shadow-xs transition-colors hover:border-primary hover:text-primary"
+                onClick={onLocate}
+                aria-label="Center selected person on tree"
+                title="Center on tree"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-primary lg:h-8 lg:w-8"
               >
-                <Camera className="h-2.5 w-2.5" />
+                <LocateFixed className="h-4 w-4" />
               </button>
             ) : null}
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h3 className="truncate text-base font-semibold text-text">{getFullName(person)}</h3>
-              {generation ? (
-                <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
-                  G{generation}
-                </span>
-              ) : null}
-            </div>
-            {person.nickname ? (
-              <p className="truncate text-xs text-text-muted">&ldquo;{person.nickname}&rdquo;</p>
-            ) : null}
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <Badge
-                tone={person.is_living ? 'living' : 'deceased'}
-                className={isUrdu ? 'font-urdu pt-0.5 pb-1 text-[11px] leading-[1.5]' : ''}
-              >
-                {person.is_living ? t('living') : t('deceased')}
-              </Badge>
-              {ageLabel ? (
-                <span className="font-mono text-[11px] text-text-muted">{ageLabel}</span>
-              ) : null}
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close side panel"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-text lg:h-8 lg:w-8"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          {onLocate ? (
-            <button
-              type="button"
-              onClick={onLocate}
-              aria-label="Center selected person on tree"
-              title="Center on tree"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-primary lg:h-8 lg:w-8"
+        {isCreator ? (
+          <div className="mt-2.5">
+            <Badge
+              tone="warning"
+              className={`inline-flex max-w-full items-center gap-1.5 whitespace-nowrap text-[11px] ${isUrdu ? 'font-urdu pt-0.5 pb-1 text-xs leading-[1.5]' : ''}`}
             >
-              <LocateFixed className="h-4 w-4" />
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close side panel"
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-text lg:h-8 lg:w-8"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+              <Code2 className="h-3 w-3 shrink-0" />
+              <span className="truncate">{t('creatorBadge')}</span>
+            </Badge>
+          </div>
+        ) : null}
       </div>
 
       {/* Editor Quick-Link Bar directly on the Tree */}

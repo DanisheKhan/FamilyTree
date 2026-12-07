@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Info, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react'
+import { BookOpen, Code2, Info, Map as MapIcon, Maximize2, Minus, Plus } from 'lucide-react'
+import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { formatPrecisionDate, getFullName } from '../../lib/format'
 import { buildRoundedStepPath, buildTopArchPath } from '../../lib/treeLayout/connectorPath'
@@ -125,6 +126,36 @@ function UnionMarker({ x, y, status, isActive }) {
       />
       <circle cx={x} cy={y} r={2} fill="var(--accent)" />
     </g>
+  )
+}
+
+function CreatorCreditPill({ creatorPerson, compact = false, onSelectCreator }) {
+  const { isUrdu, t } = useLanguage()
+  if (!creatorPerson) return null
+  const fullName = getFullName(creatorPerson)
+  return (
+    <button
+      type="button"
+      onClick={() => onSelectCreator?.(creatorPerson.id)}
+      title={`${t('createdByPrefix')} ${fullName} — ${t('creatorBadge')}`}
+      className={`inline-flex max-w-full cursor-pointer items-center whitespace-nowrap rounded-full border border-warning/50 bg-surface font-medium text-text shadow-sm transition-all hover:border-primary/45 hover:shadow-md ${
+        compact
+          ? 'h-9 gap-1.5 py-1 pr-3 pl-1.5 text-[11px]'
+          : 'h-10 gap-2 py-1 pr-3.5 pl-1.5 text-xs'
+      }`}
+    >
+      <Avatar
+        person={creatorPerson}
+        size="pill"
+        circle
+        className="shrink-0 ring-1 ring-warning/40"
+      />
+      <Code2 className="h-3.5 w-3.5 shrink-0 text-warning" />
+      <span className={`text-text-muted ${isUrdu ? 'font-urdu text-xs leading-none' : ''}`}>
+        {t('createdByPrefix')}
+      </span>
+      <span className="truncate font-semibold text-primary">{fullName}</span>
+    </button>
   )
 }
 
@@ -376,6 +407,7 @@ const TreeScene = memo(function TreeScene({
   layout,
   selectedPersonId,
   highlightedPersonId,
+  creatorPersonId,
   lineageTrace,
   hoveredEdgeKey,
   generationByPersonId,
@@ -869,6 +901,7 @@ const TreeScene = memo(function TreeScene({
       {layout.cards.map((card) => {
         const isSelected = selectedPersonId === card.person.id
         const isHighlighted = highlightedPersonId === card.person.id
+        const isCreator = Boolean(creatorPersonId && creatorPersonId === card.person.id)
         const dimmed =
           lineageTrace?.active && !lineageTrace.personIds.has(card.person.id)
 
@@ -878,6 +911,7 @@ const TreeScene = memo(function TreeScene({
             card={card}
             selected={isSelected}
             highlighted={isHighlighted}
+            isCreator={isCreator}
             dimmed={Boolean(dimmed)}
             generation={generationByPersonId?.get(card.person.id)}
             canEdit={canEdit}
@@ -901,6 +935,8 @@ export function TreeCanvas({
   layout,
   selectedPersonId,
   highlightedPersonId,
+  creatorPersonId = '',
+  creatorPerson = null,
   lineageTrace,
   generationByPersonId,
   canEdit = false,
@@ -915,6 +951,7 @@ export function TreeCanvas({
   onToggleCollapseHost,
   onClearSelection,
   onOpenGuide,
+  onSelectCreator,
   registerControls,
 }) {
   const { language, isUrdu, t } = useLanguage()
@@ -1233,6 +1270,7 @@ export function TreeCanvas({
           layout={layout}
           selectedPersonId={selectedPersonId}
           highlightedPersonId={highlightedPersonId}
+          creatorPersonId={creatorPersonId}
           lineageTrace={lineageTrace}
           hoveredEdgeKey={hoveredEdge?.edgeKey || ''}
           generationByPersonId={generationByPersonId}
@@ -1258,122 +1296,157 @@ export function TreeCanvas({
         cardRef={hoverCardRef}
       />
 
-      {/* Bottom-Left: Quick Lines & Relations Key + Full Guide Launcher */}
+      {/* Bottom Controls Container: Mobile stacks Creator pill cleanly above the controls row; md+ places all 3 inline */}
       <div
-        data-canvas-overlay="true"
-        data-no-canvas-wheel="true"
-        className={`tree-overlay-bar absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex-col items-start sm:left-3 ${
-          hasInspectorOpen ? 'hidden lg:flex' : 'flex'
+        className={`pointer-events-none absolute inset-x-2.5 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex-col gap-2 transition-all duration-200 sm:inset-x-3 ${
+          hasInspectorOpen ? 'hidden lg:right-[384px] lg:flex' : 'flex'
         }`}
-        onClick={(e) => e.stopPropagation()}
       >
-        {legendOpen ? (
-          <TreeLegendPopover
-            onClose={() => setLegendOpen(false)}
-            onOpenFullGuide={onOpenGuide}
-          />
-        ) : null}
-        <div className="flex items-center gap-0.5 rounded-full border border-border bg-surface p-1 text-[11px] font-medium text-text-muted shadow-sm sm:gap-1">
-          <button
-            type="button"
-            onClick={() => setLegendOpen((v) => !v)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-text transition-colors hover:bg-surface-muted sm:gap-1.5 sm:px-2.5"
+        {/* Mobile Bottom-Center Creator Pill */}
+        {creatorPerson && !legendOpen && !minimapOpen ? (
+          <div
+            data-canvas-overlay="true"
+            data-no-canvas-wheel="true"
+            className="tree-overlay-bar pointer-events-auto flex justify-center md:hidden"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Info className="h-3.5 w-3.5 text-primary" />
-            <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('linesKey')}</span>
-          </button>
-          <span className="text-border" aria-hidden="true">|</span>
-          <button
-            type="button"
-            onClick={onOpenGuide}
-            title="Lines and relations visual guide"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-primary transition-colors hover:bg-surface-muted"
-          >
-            <BookOpen className="h-3 w-3" />
-            <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('guide')}</span>
-          </button>
-          <span className="hidden text-border xl:inline" aria-hidden="true">|</span>
-          <span className={`hidden pr-2 xl:inline ${isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}`}>
-            {t('hoverHint')}
-          </span>
-        </div>
-      </div>
-
-      {/* Bottom-Right: Minimap + Zoom Controls */}
-      <div
-        data-canvas-overlay="true"
-        data-no-canvas-wheel="true"
-        className={`tree-overlay-bar absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex-col items-end transition-all duration-200 ${
-          hasInspectorOpen
-            ? 'right-2.5 hidden lg:right-[384px] lg:flex'
-            : 'right-2.5 flex sm:right-3'
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {minimapOpen ? (
-          <TreeMinimap
-            layout={layout}
-            transformStateRef={transformStateRef}
-            containerSizeRef={containerSizeRef}
-            viewportRectRef={minimapViewportRef}
-            onPanToCanvasPoint={handlePanToCanvasPoint}
-          />
+            <CreatorCreditPill
+              creatorPerson={creatorPerson}
+              compact
+              onSelectCreator={onSelectCreator}
+            />
+          </div>
         ) : null}
 
-        <div className="flex items-center gap-0.5 rounded-2xl border border-border bg-surface p-1 shadow-sm">
-          <button
-            type="button"
-            onClick={() => zoomByFactor(1 / 1.22)}
-            aria-label="Zoom out"
-            title="Zoom out"
-            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text sm:inline-flex"
+        {/* Bottom Controls Row: Left (Lines Key & Guide), Center (Creator Credit on md+), Right (Minimap & Zoom) */}
+        <div className="flex w-full items-end justify-between gap-2">
+          {/* Bottom-Left: Quick Lines & Relations Key + Full Guide Launcher */}
+          <div
+            data-canvas-overlay="true"
+            data-no-canvas-wheel="true"
+            className="tree-overlay-bar pointer-events-auto flex shrink-0 flex-col items-start"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Minus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={resetToActualSize}
-            title="Reset zoom to 100%"
-            className="inline-flex h-8 w-[46px] cursor-pointer items-center justify-center rounded-xl px-1 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted sm:w-[52px] sm:px-1.5"
+            {legendOpen ? (
+              <TreeLegendPopover
+                onClose={() => setLegendOpen(false)}
+                onOpenFullGuide={onOpenGuide}
+              />
+            ) : null}
+            <div className="flex h-9 items-center gap-0.5 rounded-full border border-border bg-surface p-1 text-[11px] font-medium text-text-muted shadow-sm sm:h-10 sm:gap-1">
+              <button
+                type="button"
+                onClick={() => setLegendOpen((v) => !v)}
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-text transition-colors hover:bg-surface-muted sm:h-8 sm:gap-1.5 sm:px-2.5"
+              >
+                <Info className="h-3.5 w-3.5 text-primary" />
+                <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('linesKey')}</span>
+              </button>
+              <span className="text-border" aria-hidden="true">|</span>
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                title="Lines and relations visual guide"
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-primary transition-colors hover:bg-surface-muted sm:h-8 sm:px-2.5"
+              >
+                <BookOpen className="h-3 w-3" />
+                <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('guide')}</span>
+              </button>
+              <span className="hidden text-border xl:inline" aria-hidden="true">|</span>
+              <span className={`hidden pr-2.5 xl:inline ${isUrdu ? 'font-urdu text-xs leading-[1.35]' : ''}`}>
+                {t('hoverHint')}
+              </span>
+            </div>
+          </div>
+
+          {/* Bottom-Center: Creator & Developer Credit Pill (md+) */}
+          {creatorPerson ? (
+            <div
+              data-canvas-overlay="true"
+              data-no-canvas-wheel="true"
+              className="tree-overlay-bar pointer-events-auto hidden min-w-0 justify-center md:flex"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <CreatorCreditPill
+                creatorPerson={creatorPerson}
+                onSelectCreator={onSelectCreator}
+              />
+            </div>
+          ) : null}
+
+          {/* Bottom-Right: Minimap + Zoom Controls */}
+          <div
+            data-canvas-overlay="true"
+            data-no-canvas-wheel="true"
+            className="tree-overlay-bar pointer-events-auto flex shrink-0 flex-col items-end"
+            onClick={(e) => e.stopPropagation()}
           >
-            <span ref={zoomLabelRef} className="tree-zoom-readout inline-block w-full text-center">
-              85%
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => zoomByFactor(1.22)}
-            aria-label="Zoom in"
-            title="Zoom in"
-            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text sm:inline-flex"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <div className="mx-0.5 hidden h-4 w-px bg-border sm:mx-1 sm:block" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => fitToScreen(false, true)}
-            title="Fit tree to screen"
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-xs font-medium text-text transition-colors hover:bg-surface-muted sm:px-2.5"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
-              {t('fit')}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMinimapOpen((v) => !v)}
-            title="Toggle minimap"
-            aria-label="Toggle minimap"
-            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl transition-colors ${
-              minimapOpen
-                ? 'bg-primary text-white'
-                : 'text-text-muted hover:bg-surface-muted hover:text-text'
-            }`}
-          >
-            <MapIcon className="h-4 w-4" />
-          </button>
+            {minimapOpen ? (
+              <TreeMinimap
+                layout={layout}
+                transformStateRef={transformStateRef}
+                containerSizeRef={containerSizeRef}
+                viewportRectRef={minimapViewportRef}
+                onPanToCanvasPoint={handlePanToCanvasPoint}
+              />
+            ) : null}
+
+            <div className="flex h-9 items-center gap-0.5 rounded-full border border-border bg-surface p-1 text-[11px] font-medium text-text-muted shadow-sm sm:h-10">
+              <button
+                type="button"
+                onClick={() => zoomByFactor(1 / 1.22)}
+                aria-label="Zoom out"
+                title="Zoom out"
+                className="hidden h-7 w-7 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-text sm:inline-flex sm:h-8 sm:w-8"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={resetToActualSize}
+                title="Reset zoom to 100%"
+                className="inline-flex h-7 w-[44px] cursor-pointer items-center justify-center rounded-full px-1 font-mono text-[11px] font-medium text-text transition-colors hover:bg-surface-muted sm:h-8 sm:w-[50px] sm:px-1.5 sm:text-xs"
+              >
+                <span ref={zoomLabelRef} className="tree-zoom-readout inline-block w-full text-center">
+                  85%
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => zoomByFactor(1.22)}
+                aria-label="Zoom in"
+                title="Zoom in"
+                className="hidden h-7 w-7 cursor-pointer items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-muted hover:text-text sm:inline-flex sm:h-8 sm:w-8"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <div className="mx-0.5 hidden h-4 w-px bg-border sm:mx-1 sm:block" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => fitToScreen(false, true)}
+                title="Fit tree to screen"
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2 text-[11px] font-medium text-text transition-colors hover:bg-surface-muted sm:h-8 sm:px-2.5 sm:text-xs"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
+                  {t('fit')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMinimapOpen((v) => !v)}
+                title="Toggle minimap"
+                aria-label="Toggle minimap"
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors sm:h-8 sm:w-8 ${
+                  minimapOpen
+                    ? 'bg-primary text-white'
+                    : 'text-text-muted hover:bg-surface-muted hover:text-text'
+                }`}
+              >
+                <MapIcon className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -154,6 +154,12 @@ export function TreeViewProvider({ children }) {
     [graph, defaultRootId, activeRootId],
   )
 
+  const creatorPersonId =
+    settings?.creator_person_id && graph.personById.has(settings.creator_person_id)
+      ? settings.creator_person_id
+      : ''
+  const creatorPerson = creatorPersonId ? graph.personById.get(creatorPersonId) : null
+
   const livingCount = useMemo(() => persons.filter((p) => p.is_living).length, [persons])
   const marriedCouplesCount = useMemo(
     () => unions.filter((u) => u.status === 'married').length,
@@ -402,6 +408,8 @@ export function TreeViewProvider({ children }) {
       error,
       viewMode,
       defaultRootId,
+      creatorPersonId,
+      creatorPerson,
       activeRootId,
       activeFocusId,
       activeSelectedId,
@@ -450,6 +458,8 @@ export function TreeViewProvider({ children }) {
       error,
       viewMode,
       defaultRootId,
+      creatorPersonId,
+      creatorPerson,
       activeRootId,
       activeFocusId,
       activeSelectedId,

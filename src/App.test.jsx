@@ -52,7 +52,7 @@ vi.mock('./features/people/useFamilyData', async () => {
       persons: testPersons,
       unions: testUnions,
       parentChild: testLinks,
-      settings: { id: 1, default_root_person_id: 'abdul' },
+      settings: { id: 1, default_root_person_id: 'abdul', creator_person_id: 'farhan' },
       graph,
       isLoading: false,
       error: null,
@@ -394,5 +394,20 @@ describe('Khan Family Tree role access and redesigned screens', () => {
 
     fireEvent.click(within(editPanel).getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })).toBeInTheDocument()
+  })
+
+  it('highlights the configured creator on the tree card, bottom credit pill, and inspector', () => {
+    renderAt('/', 'guest')
+
+    // Card displays Creator of the Family Tree badge
+    expect(screen.getByText('Creator of the Family Tree')).toBeInTheDocument()
+
+    // Bottom credit pill is rendered and clicking it opens the creator inspector
+    const creatorPills = screen.getAllByTitle(/Created by Farhan Khan/)
+    expect(creatorPills.length).toBeGreaterThan(0)
+    fireEvent.click(creatorPills[0])
+
+    const drawer = screen.getByRole('complementary', { name: 'Inspector for Farhan Khan' })
+    expect(within(drawer).getByText('Creator of the Family Tree')).toBeInTheDocument()
   })
 })

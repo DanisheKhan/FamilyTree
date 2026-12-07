@@ -24,6 +24,7 @@ export function MembersPage() {
   const { toast } = useToast()
 
   const [selectedRootId, setSelectedRootId] = useState('')
+  const [selectedCreatorId, setSelectedCreatorId] = useState(undefined)
 
   const profilesQuery = useQuery({
     queryKey: ['admin-profiles'],
@@ -64,9 +65,22 @@ export function MembersPage() {
     onSuccess: invalidateFamily,
   })
 
+  const updateCreatorMutation = useMutation({
+    mutationFn: async (creatorPersonId) => {
+      const { error } = await supabase
+        .from('app_settings')
+        .update({ creator_person_id: creatorPersonId || null })
+        .eq('id', 1)
+      if (error) throw error
+    },
+    onSuccess: invalidateFamily,
+  })
+
   const profiles = profilesQuery.data || []
   const adminCount = profiles.filter((p) => p.role === 'admin').length
   const effectiveRoot = selectedRootId || settings?.default_root_person_id || ''
+  const effectiveCreator =
+    selectedCreatorId !== undefined ? selectedCreatorId : settings?.creator_person_id || ''
 
   const handleRoleChange = async (profileRow, nextRole) => {
     try {
@@ -101,6 +115,15 @@ export function MembersPage() {
       toast({ title: 'Default tree root saved' })
     } catch (err) {
       toast({ tone: 'error', title: 'Could not update default root', description: err.message })
+    }
+  }
+
+  const handleSaveCreator = async () => {
+    try {
+      await updateCreatorMutation.mutateAsync(effectiveCreator)
+      toast({ title: t('creatorSaved') })
+    } catch (err) {
+      toast({ tone: 'error', title: 'Could not update creator highlight', description: err.message })
     }
   }
 
@@ -150,6 +173,37 @@ export function MembersPage() {
               {updateRootMutation.isPending ? t('saving') : t('saveDefaultRoot')}
             </span>
           </Button>
+        </div>
+
+        <div className="mt-6 border-t border-border pt-6">
+          <h3 className={`text-base font-semibold text-text ${isUrdu ? 'font-urdu text-lg' : ''}`}>
+            {t('creatorTitle')}
+          </h3>
+          <p className={`mt-1 text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+            {t('creatorDesc')}
+          </p>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1 sm:max-w-md">
+              <Field label={<span className={isUrdu ? 'font-urdu text-sm' : ''}>{t('creatorLabel')}</span>}>
+                <PersonPicker
+                  persons={persons}
+                  graph={graph}
+                  value={effectiveCreator}
+                  onChange={setSelectedCreatorId}
+                  placeholder={t('selectMember')}
+                />
+              </Field>
+            </div>
+            <Button
+              onClick={handleSaveCreator}
+              disabled={updateCreatorMutation.isPending}
+            >
+              <span className={isUrdu ? 'font-urdu text-sm leading-[1.35]' : ''}>
+                {updateCreatorMutation.isPending ? t('saving') : t('saveCreator')}
+              </span>
+            </Button>
+          </div>
         </div>
       </Card>
 
