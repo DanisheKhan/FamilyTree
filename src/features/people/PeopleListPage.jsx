@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react'
 import { Avatar, EmptyState } from '../../components/ui/Avatar'
@@ -39,7 +40,14 @@ export function PeopleListPage() {
   const [cityFilter, setCityFilter] = useState('all')
   const [sortBy, setSortBy] = useState('name')
   const [viewLayout, setViewLayout] = useState('table')
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [page, setPage] = useState(1)
+
+  const activeFilterCount =
+    (statusFilter !== 'all' ? 1 : 0) +
+    (genderFilter !== 'all' ? 1 : 0) +
+    (generationFilter !== 'all' ? 1 : 0) +
+    (cityFilter !== 'all' ? 1 : 0)
 
   const availableGenerations = useMemo(() => {
     const gens = new Set(generationByPersonId.values())
@@ -236,25 +244,45 @@ export function PeopleListPage() {
       />
 
       {/* Faceted Filters & Sort Toolbar */}
-      <Card className="p-3.5">
+      <Card className="p-3 sm:p-3.5">
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
-          <div className="relative md:col-span-4">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
-            <Input
-              type="search"
-              size="sm"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-              placeholder={t('filterDirectoryPlaceholder')}
-              dir={isUrdu ? 'rtl' : 'ltr'}
-              className={`pl-9 ${isUrdu ? 'font-urdu' : ''}`}
-            />
+          <div className="flex items-center gap-2 md:col-span-4">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+              <Input
+                type="search"
+                size="sm"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder={t('filterDirectoryPlaceholder')}
+                dir={isUrdu ? 'rtl' : 'ltr'}
+                className={`pl-9 ${isUrdu ? 'font-urdu' : ''}`}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              aria-expanded={mobileFiltersOpen}
+              className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors md:hidden ${
+                mobileFiltersOpen || activeFilterCount > 0
+                  ? 'border-primary/40 bg-primary/10 text-primary'
+                  : 'border-border bg-surface text-text'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Filters</span>
+              {activeFilterCount > 0 ? (
+                <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold text-white">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+            </button>
           </div>
 
-          <div className="md:col-span-2">
+          <div className={mobileFiltersOpen ? 'md:col-span-2' : 'hidden md:col-span-2 md:block'}>
             <Select
               size="sm"
               aria-label="Filter by status"
@@ -270,7 +298,7 @@ export function PeopleListPage() {
             </Select>
           </div>
 
-          <div className="md:col-span-2">
+          <div className={mobileFiltersOpen ? 'md:col-span-2' : 'hidden md:col-span-2 md:block'}>
             <Select
               size="sm"
               aria-label="Filter by gender"
@@ -286,7 +314,7 @@ export function PeopleListPage() {
             </Select>
           </div>
 
-          <div className="md:col-span-2">
+          <div className={mobileFiltersOpen ? 'md:col-span-2' : 'hidden md:col-span-2 md:block'}>
             <Select
               size="sm"
               aria-label="Filter by generation"
@@ -305,7 +333,7 @@ export function PeopleListPage() {
             </Select>
           </div>
 
-          <div className="md:col-span-2">
+          <div className={mobileFiltersOpen ? 'md:col-span-2' : 'hidden md:col-span-2 md:block'}>
             <Select
               size="sm"
               aria-label="Filter by city"
@@ -490,7 +518,7 @@ export function PeopleListPage() {
           </div>
 
           {filtered.length > PAGE_SIZE ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm sm:justify-between">
               <span className="text-text-muted">
                 Showing{' '}
                 <span className="font-mono font-medium text-text">

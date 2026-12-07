@@ -848,7 +848,7 @@ export function PersonFormEditor({
                 type="button"
                 onClick={onCancel}
                 aria-label={isEditing ? 'Close edit panel' : 'Close quick add panel'}
-                className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-text lg:h-8 lg:w-8"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -859,7 +859,7 @@ export function PersonFormEditor({
             <>
               {/* Relation Switcher matching SidePanel Quick Link bar */}
               <div className="shrink-0 border-b border-border bg-surface-muted/35 px-4 py-2.5">
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   {QUICK_RELATIONS.map((rel) => {
                     const Icon = rel.icon
                     const active = quickRelation === rel.id
@@ -962,7 +962,7 @@ export function PersonFormEditor({
         />
       )}
 
-      <div className={embedded ? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5' : 'space-y-6'}>
+      <div className={embedded ? 'min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3.5' : 'space-y-6'}>
       {isQuickLinkMode && relativePerson ? (
         embedded ? (
           <div className="space-y-3 border-b border-border pb-4" dir={isUrdu ? 'rtl' : 'ltr'}>
@@ -1824,7 +1824,7 @@ export function PersonFormEditor({
             ) : null}
           </form>
         ) : (
-      <Card className="p-6 lg:p-8">
+      <Card className="p-4 sm:p-6 lg:p-8">
         <form onSubmit={onSubmit} className="space-y-6" noValidate dir={isUrdu ? 'rtl' : 'ltr'}>
           {/* Portrait Upload Section */}
           <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface-muted/35 p-4">

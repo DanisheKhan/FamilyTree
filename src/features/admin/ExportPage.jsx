@@ -107,7 +107,7 @@ export function ExportPage() {
         />
       </div>
 
-      <Card className="p-6 lg:p-8">
+      <Card className="p-4 sm:p-6 lg:p-8">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div>
             <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>

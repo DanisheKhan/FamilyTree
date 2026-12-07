@@ -13,7 +13,7 @@ import { useLanguage } from '../i18n/useLanguage'
 import { PersonCard } from './PersonCard'
 import { applyMinimapViewportAttributes, useViewportCamera } from './useViewportCamera'
 
-export const TREE_MIN_SCALE = 0.2
+export const TREE_MIN_SCALE = 0.12
 export const TREE_MAX_SCALE = 2.5
 
 function formatUnionDateRange(union) {
@@ -212,7 +212,7 @@ const TreeMinimap = memo(function TreeMinimap({
   }
 
   return (
-    <div className="mb-2 overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-md">
+    <div className="mb-2 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-md">
       <svg
         width={mapW}
         height={mapH}
@@ -261,7 +261,7 @@ function TreeLegendPopover({ onClose, onOpenFullGuide }) {
   return (
     <div
       data-no-canvas-wheel="true"
-      className="mb-2 w-80 rounded-2xl border border-border bg-surface p-4 text-xs shadow-xl"
+      className="mb-2 w-[calc(100vw-24px)] max-w-80 rounded-2xl border border-border bg-surface p-4 text-xs shadow-xl"
     >
       <div className="flex items-center justify-between border-b border-border pb-2.5">
         <span className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
@@ -921,6 +921,8 @@ export function TreeCanvas({
   const hoverCardRef = useRef(null)
   const hoveredEdgeKeyRef = useRef('')
   const hasFittedInitialRef = useRef(false)
+  const hasUserInteractedRef = useRef(false)
+  const lastViewportWidthRef = useRef(0)
 
   const [minimapOpen, setMinimapOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
@@ -933,6 +935,7 @@ export function TreeCanvas({
   }, [])
 
   const handleInteractionBegin = useCallback(() => {
+    hasUserInteractedRef.current = true
     onHoverPerson?.(null)
     hideEdgeHover()
   }, [onHoverPerson, hideEdgeHover])
@@ -958,6 +961,12 @@ export function TreeCanvas({
 
   const showEdgeHover = useCallback(
     (e, payload) => {
+      if (
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(hover: none) and (pointer: coarse)').matches
+      ) {
+        return
+      }
       if (isInteractingRef.current || !containerRef.current) return
       const rect = containerRef.current.getBoundingClientRect()
       const x = e.clientX ? e.clientX - rect.left : rect.width / 2
@@ -1054,19 +1063,74 @@ export function TreeCanvas({
   )
 
   const fitToScreen = useCallback(
+    (immediate = false, markUserAction = false) => {
+      const container = containerRef.current
+      if (!container || !layout.width || !layout.height) return
+      const rect = container.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      if (markUserAction) hasUserInteractedRef.current = true
+      const isNarrow = rect.width < 640
+      const padX = isNarrow ? 24 : 48
+      const padY = isNarrow ? 72 : 84
+      const topPad = isNarrow ? 58 : 58
+      const scaleX = (rect.width - padX) / layout.width
+      const scaleY = (rect.height - padY) / layout.height
+      const nextScale = Math.max(TREE_MIN_SCALE, Math.min(1, Math.min(scaleX, scaleY)))
+      const posX = (rect.width - layout.width * nextScale) / 2
+      const posY = Math.max(topPad, (rect.height - layout.height * nextScale) / 2)
+      easeTo(posX, posY, nextScale, immediate ? 0 : 210)
+    },
+    [containerRef, layout.width, layout.height, easeTo],
+  )
+
+  const fitInitialView = useCallback(
     (immediate = false) => {
       const container = containerRef.current
       if (!container || !layout.width || !layout.height) return
       const rect = container.getBoundingClientRect()
       if (!rect.width || !rect.height) return
-      const scaleX = (rect.width - 48) / layout.width
-      const scaleY = (rect.height - 84) / layout.height
-      const nextScale = Math.max(TREE_MIN_SCALE, Math.min(1, Math.min(scaleX, scaleY)))
-      const posX = (rect.width - layout.width * nextScale) / 2
-      const posY = Math.max(58, (rect.height - layout.height * nextScale) / 2)
-      easeTo(posX, posY, nextScale, immediate ? 0 : 210)
+      lastViewportWidthRef.current = rect.width
+
+      const isNarrow = rect.width < 640
+      const padX = isNarrow ? 24 : 48
+      const padY = isNarrow ? 72 : 84
+      const fitScale = Math.max(
+        TREE_MIN_SCALE,
+        Math.min(1, Math.min((rect.width - padX) / layout.width, (rect.height - padY) / layout.height)),
+      )
+
+      // On narrow mobile screens with wide multi-generation trees, frame the root couple
+      // or focus person at a legible scale instead of shrinking to tiny unreadable dots.
+      if (isNarrow && fitScale < 0.46) {
+        if (mode === 'focus') {
+          const centerCard = layout.cards?.find((c) => c.isCenter) || layout.cards?.[0]
+          if (centerCard) {
+            const targetScale = 0.62
+            const posX = rect.width / 2 - (centerCard.x + centerCard.width / 2) * targetScale
+            const posY = rect.height * 0.44 - (centerCard.y + centerCard.height / 2) * targetScale
+            easeTo(posX, posY, targetScale, immediate ? 0 : 210)
+            return
+          }
+        } else {
+          const rootNode = layout.nodes?.[0]
+          const firstCard = layout.cards?.[0]
+          if (rootNode || firstCard) {
+            const targetScale = 0.56
+            const centerX = rootNode
+              ? rootNode.x + rootNode.width / 2
+              : firstCard.x + firstCard.width / 2
+            const topY = rootNode ? rootNode.y : firstCard.y
+            const posX = rect.width / 2 - centerX * targetScale
+            const posY = 74 - topY * targetScale
+            easeTo(posX, posY, targetScale, immediate ? 0 : 210)
+            return
+          }
+        }
+      }
+
+      fitToScreen(immediate, false)
     },
-    [containerRef, layout.width, layout.height, easeTo],
+    [containerRef, layout.width, layout.height, layout.cards, layout.nodes, mode, easeTo, fitToScreen],
   )
 
   const resetToActualSize = useCallback(() => {
@@ -1074,6 +1138,7 @@ export function TreeCanvas({
     if (!container) return
     const rect = container.getBoundingClientRect()
     if (!rect.width || !rect.height) return
+    hasUserInteractedRef.current = true
     const targetScale = 1
     const posX = (rect.width - layout.width * targetScale) / 2
     const posY = Math.max(58, (rect.height - layout.height * targetScale) / 2)
@@ -1089,31 +1154,60 @@ export function TreeCanvas({
       const targetScale = preferredScale
       const horizontalCenter =
         hasInspectorOpen && rect.width >= 1024 ? (rect.width - 376) / 2 : rect.width / 2
+      const verticalCenter =
+        hasInspectorOpen && rect.width < 1024 ? rect.height * 0.23 : rect.height / 2
       const posX = horizontalCenter - x * targetScale
-      const posY = rect.height / 2 - y * targetScale
-      easeTo(posX, posY, targetScale, 230, horizontalCenter, rect.height / 2)
+      const posY = verticalCenter - y * targetScale
+      easeTo(posX, posY, targetScale, 230, horizontalCenter, verticalCenter)
     },
     [containerRef, hasInspectorOpen, easeTo],
   )
 
   useEffect(() => {
     registerControls?.({
-      zoomIn: () => zoomByFactor(1.22),
-      zoomOut: () => zoomByFactor(1 / 1.22),
+      zoomIn: () => {
+        hasUserInteractedRef.current = true
+        zoomByFactor(1.22)
+      },
+      zoomOut: () => {
+        hasUserInteractedRef.current = true
+        zoomByFactor(1 / 1.22)
+      },
       resetToActualSize,
-      fitToScreen,
-      focusPoint,
+      fitToScreen: (immediate) => fitToScreen(immediate, true),
+      focusPoint: (x, y, preferredScale) => {
+        hasUserInteractedRef.current = true
+        focusPoint(x, y, preferredScale)
+      },
     })
   }, [registerControls, zoomByFactor, fitToScreen, resetToActualSize, focusPoint])
 
   useEffect(() => {
+    hasUserInteractedRef.current = false
     const timer = window.setTimeout(() => {
       const immediate = !hasFittedInitialRef.current
       hasFittedInitialRef.current = true
-      fitToScreen(immediate)
+      fitInitialView(immediate)
     }, 60)
     return () => window.clearTimeout(timer)
-  }, [fitToScreen, mode])
+  }, [fitInitialView, mode])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const obs = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect?.width
+      if (!width) return
+      if (
+        !hasUserInteractedRef.current &&
+        Math.abs(width - lastViewportWidthRef.current) > 24
+      ) {
+        fitInitialView(true)
+      }
+    })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [containerRef, fitInitialView])
 
   const handlePanToCanvasPoint = useCallback(
     (cx, cy) => focusPoint(cx, cy, transformStateRef.current.scale || 0.85),
@@ -1126,7 +1220,7 @@ export function TreeCanvas({
       tabIndex={0}
       onClick={() => onClearSelection?.()}
       onMouseLeave={hideEdgeHover}
-      className="tree-canvas-grid relative h-full min-h-[480px] w-full flex-1 cursor-grab overflow-hidden outline-none select-none active:cursor-grabbing"
+      className="tree-canvas-grid relative h-full min-h-0 w-full flex-1 cursor-grab overflow-hidden outline-none select-none active:cursor-grabbing"
     >
       <div
         ref={stageRef}
@@ -1168,7 +1262,9 @@ export function TreeCanvas({
       <div
         data-canvas-overlay="true"
         data-no-canvas-wheel="true"
-        className="tree-overlay-bar absolute bottom-3 left-3 z-20 flex flex-col items-start"
+        className={`tree-overlay-bar absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex-col items-start sm:left-3 ${
+          hasInspectorOpen ? 'hidden lg:flex' : 'flex'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {legendOpen ? (
@@ -1177,11 +1273,11 @@ export function TreeCanvas({
             onOpenFullGuide={onOpenGuide}
           />
         ) : null}
-        <div className="flex items-center gap-1 rounded-full border border-border bg-surface p-1 text-[11px] font-medium text-text-muted shadow-sm">
+        <div className="flex items-center gap-0.5 rounded-full border border-border bg-surface p-1 text-[11px] font-medium text-text-muted shadow-sm sm:gap-1">
           <button
             type="button"
             onClick={() => setLegendOpen((v) => !v)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-text transition-colors hover:bg-surface-muted"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-text transition-colors hover:bg-surface-muted sm:gap-1.5 sm:px-2.5"
           >
             <Info className="h-3.5 w-3.5 text-primary" />
             <span className={isUrdu ? 'font-urdu text-xs leading-none' : ''}>{t('linesKey')}</span>
@@ -1207,8 +1303,10 @@ export function TreeCanvas({
       <div
         data-canvas-overlay="true"
         data-no-canvas-wheel="true"
-        className={`tree-overlay-bar absolute bottom-3 z-20 flex flex-col items-end transition-all duration-200 ${
-          hasInspectorOpen ? 'right-3 lg:right-[384px]' : 'right-3'
+        className={`tree-overlay-bar absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex-col items-end transition-all duration-200 ${
+          hasInspectorOpen
+            ? 'right-2.5 hidden lg:right-[384px] lg:flex'
+            : 'right-2.5 flex sm:right-3'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -1228,7 +1326,7 @@ export function TreeCanvas({
             onClick={() => zoomByFactor(1 / 1.22)}
             aria-label="Zoom out"
             title="Zoom out"
-            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
+            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text sm:inline-flex"
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -1236,7 +1334,7 @@ export function TreeCanvas({
             type="button"
             onClick={resetToActualSize}
             title="Reset zoom to 100%"
-            className="inline-flex h-8 w-[52px] cursor-pointer items-center justify-center rounded-xl px-1.5 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+            className="inline-flex h-8 w-[46px] cursor-pointer items-center justify-center rounded-xl px-1 font-mono text-xs font-medium text-text transition-colors hover:bg-surface-muted sm:w-[52px] sm:px-1.5"
           >
             <span ref={zoomLabelRef} className="tree-zoom-readout inline-block w-full text-center">
               85%
@@ -1247,16 +1345,16 @@ export function TreeCanvas({
             onClick={() => zoomByFactor(1.22)}
             aria-label="Zoom in"
             title="Zoom in"
-            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
+            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-text sm:inline-flex"
           >
             <Plus className="h-4 w-4" />
           </button>
-          <div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+          <div className="mx-0.5 hidden h-4 w-px bg-border sm:mx-1 sm:block" aria-hidden="true" />
           <button
             type="button"
-            onClick={() => fitToScreen(false)}
+            onClick={() => fitToScreen(false, true)}
             title="Fit tree to screen"
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-xs font-medium text-text transition-colors hover:bg-surface-muted sm:px-2.5"
           >
             <Maximize2 className="h-3.5 w-3.5" />
             <span className={`hidden sm:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>

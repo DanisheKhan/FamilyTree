@@ -119,7 +119,7 @@ export function MembersPage() {
       />
 
       {/* Default Root Ancestor Setting */}
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <p className={`eyebrow ${isUrdu ? 'font-urdu text-xs normal-case' : ''}`}>
           {t('treeConfig')}
         </p>
@@ -171,80 +171,138 @@ export function MembersPage() {
           description="Invite family members from Supabase Dashboard > Authentication > Users. They will appear here automatically."
         />
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border bg-surface-muted">
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
-                    User
-                  </th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
-                    Role
-                  </th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
-                    Linked Person
-                  </th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
-                    Added
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {profiles.map((row) => {
-                  const isSoleAdmin = row.role === 'admin' && adminCount <= 1
-                  return (
-                    <tr key={row.user_id}>
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-text">
-                            {row.display_name || row.email || 'Account'}
-                          </span>
-                          {row.user_id === user?.id ? (
-                            <Badge tone="primary">You</Badge>
-                          ) : null}
-                        </div>
-                        <div className="text-xs text-text-muted">{row.email || row.user_id}</div>
-                      </td>
+        <>
+          {/* Mobile Account Cards */}
+          <div className="space-y-3 md:hidden">
+            {profiles.map((row) => {
+              const isSoleAdmin = row.role === 'admin' && adminCount <= 1
+              return (
+                <Card key={`m-${row.user_id}`} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium text-text">
+                          {row.display_name || row.email || 'Account'}
+                        </span>
+                        {row.user_id === user?.id ? <Badge tone="primary">You</Badge> : null}
+                      </div>
+                      <div className="truncate text-xs text-text-muted">
+                        {row.email || row.user_id}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] text-text-muted">
+                      {formatPrecisionDate(row.created_at, 'day')}
+                    </span>
+                  </div>
 
-                      <td className="px-4 py-3.5">
-                        <Select
-                          aria-label={`Role for ${row.email || row.user_id}`}
-                          value={row.role}
-                          disabled={updateProfileMutation.isPending}
-                          onChange={(e) => handleRoleChange(row, e.target.value)}
-                          className="w-36"
-                        >
-                          <option value="viewer" disabled={isSoleAdmin}>
-                            Viewer (read-only)
-                          </option>
-                          <option value="editor" disabled={isSoleAdmin}>
-                            Editor
-                          </option>
-                          <option value="admin">Admin</option>
-                        </Select>
-                      </td>
-
-                      <td className="min-w-[260px] px-4 py-3.5">
-                        <PersonPicker
-                          persons={persons}
-                          graph={graph}
-                          value={row.person_id || ''}
-                          onChange={(nextId) => handlePersonLinkChange(row, nextId)}
-                          placeholder="Optional: link to tree person..."
-                        />
-                      </td>
-
-                      <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
-                        {formatPrecisionDate(row.created_at, 'day')}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <Field label="Role">
+                      <Select
+                        aria-label={`Role for ${row.email || row.user_id} (mobile)`}
+                        value={row.role}
+                        disabled={updateProfileMutation.isPending}
+                        onChange={(e) => handleRoleChange(row, e.target.value)}
+                      >
+                        <option value="viewer" disabled={isSoleAdmin}>
+                          Viewer (read-only)
+                        </option>
+                        <option value="editor" disabled={isSoleAdmin}>
+                          Editor
+                        </option>
+                        <option value="admin">Admin</option>
+                      </Select>
+                    </Field>
+                    <Field label="Linked Person">
+                      <PersonPicker
+                        persons={persons}
+                        graph={graph}
+                        value={row.person_id || ''}
+                        onChange={(nextId) => handlePersonLinkChange(row, nextId)}
+                        placeholder="Optional: link to tree person..."
+                      />
+                    </Field>
+                  </div>
+                </Card>
+              )
+            })}
           </div>
-        </Card>
+
+          {/* Desktop Accounts Table */}
+          <Card className="hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-surface-muted">
+                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
+                      User
+                    </th>
+                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
+                      Role
+                    </th>
+                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
+                      Linked Person
+                    </th>
+                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
+                      Added
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {profiles.map((row) => {
+                    const isSoleAdmin = row.role === 'admin' && adminCount <= 1
+                    return (
+                      <tr key={row.user_id}>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-text">
+                              {row.display_name || row.email || 'Account'}
+                            </span>
+                            {row.user_id === user?.id ? (
+                              <Badge tone="primary">You</Badge>
+                            ) : null}
+                          </div>
+                          <div className="text-xs text-text-muted">{row.email || row.user_id}</div>
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <Select
+                            aria-label={`Role for ${row.email || row.user_id}`}
+                            value={row.role}
+                            disabled={updateProfileMutation.isPending}
+                            onChange={(e) => handleRoleChange(row, e.target.value)}
+                            className="w-36"
+                          >
+                            <option value="viewer" disabled={isSoleAdmin}>
+                              Viewer (read-only)
+                            </option>
+                            <option value="editor" disabled={isSoleAdmin}>
+                              Editor
+                            </option>
+                            <option value="admin">Admin</option>
+                          </Select>
+                        </td>
+
+                        <td className="min-w-[260px] px-4 py-3.5">
+                          <PersonPicker
+                            persons={persons}
+                            graph={graph}
+                            value={row.person_id || ''}
+                            onChange={(nextId) => handlePersonLinkChange(row, nextId)}
+                            placeholder="Optional: link to tree person..."
+                          />
+                        </td>
+
+                        <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
+                          {formatPrecisionDate(row.created_at, 'day')}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
       )}
     </div>
   )

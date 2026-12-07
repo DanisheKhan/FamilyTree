@@ -90,6 +90,19 @@ export function AppShell() {
   const [statsOpen, setStatsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(max-width: 639px)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const mq = window.matchMedia('(max-width: 639px)')
+    const onChange = (e) => setIsCompactViewport(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   const searchInputRef = useRef(null)
   const searchBoxRef = useRef(null)
@@ -196,11 +209,17 @@ export function AppShell() {
     role === 'admin' ? 'Admin' : role === 'editor' ? 'Editor' : role === 'viewer' ? 'Viewer' : 'Guest'
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-text lg:h-screen lg:overflow-hidden">
+    <div
+      className={`flex flex-col bg-bg text-text ${
+        isTreePage
+          ? 'h-[100dvh] overflow-hidden'
+          : 'min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden'
+      }`}
+    >
       {/* Unified 56px Top Navigation Bar */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface px-3 lg:static lg:px-5">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-2.5 sm:px-3 lg:static lg:px-5">
         {/* Left: Brand + Primary Segmented Tabs */}
-        <div className="flex shrink-0 items-center gap-2 lg:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -244,8 +263,8 @@ export function AppShell() {
         </div>
 
         {/* Center: Spacious Unified Global Search */}
-        <div ref={searchBoxRef} className="relative mx-1 min-w-[180px] flex-1 max-w-lg">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+        <div ref={searchBoxRef} className="relative mx-0.5 min-w-0 flex-1 sm:mx-1 sm:max-w-lg">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-text-muted sm:left-3" />
           <input
             ref={searchInputRef}
             type="search"
@@ -273,19 +292,23 @@ export function AppShell() {
             }}
             placeholder={
               isTreePage
-                ? t('searchTreePlaceholder')
-                : t('searchDirectoryPlaceholder')
+                ? isCompactViewport
+                  ? t('searchTreeShort')
+                  : t('searchTreePlaceholder')
+                : isCompactViewport
+                  ? t('searchDirectoryShort')
+                  : t('searchDirectoryPlaceholder')
             }
             dir={isUrdu ? 'rtl' : 'ltr'}
             aria-label="Search family members"
-            className={`h-9 w-full rounded-xl border border-border bg-surface-muted/60 py-1.5 pr-12 pl-9 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none ${isUrdu ? 'font-urdu' : ''}`}
+            className={`h-9 w-full rounded-xl border border-border bg-surface-muted/60 py-1.5 pr-3 pl-8 text-sm text-text placeholder:text-text-muted/75 focus:border-primary focus:bg-surface focus:outline-none sm:pr-12 sm:pl-9 ${isUrdu ? 'font-urdu' : ''}`}
           />
           <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-muted sm:inline-block">
             /
           </kbd>
 
           {searchOpen && searchQuery.trim() ? (
-            <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
+            <div className="fixed inset-x-2.5 top-[3.75rem] z-40 max-h-[62dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface shadow-lg sm:absolute sm:inset-x-0 sm:top-full sm:mt-1.5 sm:max-h-[70vh]">
               {searchResults.length === 0 ? (
                 <div className={`px-4 py-3 text-sm text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
                   {t('noMatchFound')}
@@ -618,7 +641,7 @@ export function AppShell() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted sm:px-3"
               >
                 <LogIn className="h-3.5 w-3.5 text-primary" />
                 <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('signIn')}</span>
@@ -636,7 +659,7 @@ export function AppShell() {
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-surface p-4 shadow-xl">
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain border-r border-border bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-white">
@@ -662,28 +685,44 @@ export function AppShell() {
             </div>
 
             <div className="mt-4 space-y-1.5">
-              <TopNavTab
+              <NavLink
                 to="/"
-                icon={GitFork}
-                label={t('familyTree')}
                 end
                 onClick={() => setMobileMenuOpen(false)}
-              />
-              <TopNavTab
+                className={({ isActive }) =>
+                  `flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-xs font-medium transition-colors ${
+                    isActive
+                      ? 'border border-border bg-surface-muted/80 font-semibold text-text'
+                      : 'text-text hover:bg-surface-muted'
+                  }`
+                }
+              >
+                <GitFork className="h-4 w-4 shrink-0 text-primary" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('familyTree')}</span>
+              </NavLink>
+              <NavLink
                 to="/people"
-                icon={Users}
-                label={t('peopleDirectory')}
                 onClick={() => setMobileMenuOpen(false)}
-              />
+                className={({ isActive }) =>
+                  `flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-xs font-medium transition-colors ${
+                    isActive
+                      ? 'border border-border bg-surface-muted/80 font-semibold text-text'
+                      : 'text-text hover:bg-surface-muted'
+                  }`
+                }
+              >
+                <Users className="h-4 w-4 shrink-0 text-primary" />
+                <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('peopleDirectory')}</span>
+              </NavLink>
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false)
                   openRelativesDirectory()
                 }}
-                className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
+                className="flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
               >
-                <UsersRound className="h-3.5 w-3.5 text-primary" />
+                <UsersRound className="h-4 w-4 shrink-0 text-primary" />
                 <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
                   {t('relativesTitle')}
                 </span>
@@ -694,9 +733,9 @@ export function AppShell() {
                   setMobileMenuOpen(false)
                   openGuide()
                 }}
-                className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
+                className="flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
               >
-                <BookOpen className="h-3.5 w-3.5 text-primary" />
+                <BookOpen className="h-4 w-4 shrink-0 text-primary" />
                 <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
                   {t('guideFullTitle')}
                 </span>
@@ -707,9 +746,9 @@ export function AppShell() {
                   setMobileMenuOpen(false)
                   openRelationFinder()
                 }}
-                className="flex h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
+                className="flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-xs font-medium text-text hover:bg-surface-muted"
               >
-                <ArrowLeftRight className="h-3.5 w-3.5 text-primary" />
+                <ArrowLeftRight className="h-4 w-4 shrink-0 text-primary" />
                 <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>
                   {t('compareFullTitle')}
                 </span>
@@ -723,7 +762,7 @@ export function AppShell() {
                       type="button"
                       onClick={() => setLanguage(lang.code)}
                       lang={lang.code}
-                      className={`h-7 cursor-pointer rounded-lg text-xs font-medium ${
+                      className={`h-8 cursor-pointer rounded-lg text-xs font-medium ${
                         lang.code === 'ur' ? 'font-urdu text-sm leading-none' : ''
                       } ${
                         language === lang.code
@@ -740,10 +779,10 @@ export function AppShell() {
                 <Link
                   to="/people/new"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex h-9 w-full items-center gap-2 rounded-xl bg-primary px-3 text-xs font-medium text-white"
+                  className="mt-2 flex h-10 w-full items-center gap-2.5 rounded-xl bg-primary px-3 text-xs font-medium text-white"
                 >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>Add Person</span>
+                  <UserPlus className="h-4 w-4 shrink-0" />
+                  <span className={isUrdu ? 'font-urdu text-sm leading-none' : ''}>{t('addPerson')}</span>
                 </Link>
               ) : null}
             </div>
@@ -792,9 +831,8 @@ export function AppShell() {
         className={
           isTreePage
             ? 'relative isolate flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-bg'
-            : 'min-h-0 w-full flex-1 overflow-y-auto px-4 py-6 lg:px-8'
+            : 'min-h-0 w-full flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-6 lg:px-8'
         }
-        style={isTreePage ? undefined : { scrollbarGutter: 'stable' }}
       >
         <div className={isTreePage ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto w-full max-w-7xl'}>
           <Outlet />

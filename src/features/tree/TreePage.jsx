@@ -47,13 +47,13 @@ function DepthSelector({ generationsCount, maxDepth, onChange }) {
         type="button"
         aria-label="Visible generations"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted/60"
+        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2 text-[11px] font-medium text-text transition-colors hover:bg-surface-muted/60 sm:h-8 sm:gap-1.5 sm:px-2.5 sm:text-xs"
       >
-        <Layers className="h-3.5 w-3.5 text-text-muted" />
+        <Layers className="h-3.5 w-3.5 shrink-0 text-text-muted" />
         <span className={`whitespace-nowrap ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
           {activeLabel}
         </span>
-        <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
       </button>
 
       {open ? (
@@ -125,6 +125,9 @@ export function TreePage() {
   const [relModal, setRelModal] = useState(null)
   const [quickLinkState, setQuickLinkState] = useState(null)
   const [editingPersonId, setEditingPersonId] = useState('')
+
+  const sheetRef = useRef(null)
+  const sheetDragRef = useRef({ active: false, startY: 0, deltaY: 0 })
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -202,16 +205,16 @@ export function TreePage() {
       {/* Floating Top-Left Tree Control Bar */}
       {!isLoading && persons.length > 0 ? (
         <div
-          className={`pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center gap-2 transition-all duration-200 ${
+          className={`pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-20 flex flex-wrap items-center gap-2 transition-all duration-200 sm:top-3 sm:right-3 sm:left-3 ${
             hasDrawerOpen ? 'lg:pr-[376px]' : ''
           }`}
         >
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface p-1.5 shadow-sm sm:flex-nowrap">
-            <div className="grid h-8 shrink-0 grid-cols-2 items-center rounded-xl border border-border/80 bg-surface-muted/75 p-0.5">
+          <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-1 rounded-2xl border border-border bg-surface p-1 shadow-sm sm:flex-nowrap sm:gap-1.5 sm:p-1.5">
+            <div className="inline-flex h-7 shrink-0 items-center rounded-xl border border-border/80 bg-surface-muted/75 p-0.5 sm:h-8">
               <button
                 type="button"
                 onClick={switchToDescendants}
-                className={`flex h-full cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-medium transition-all ${
+                className={`flex h-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-[11px] font-medium transition-all sm:px-2.5 sm:text-xs ${
                   isUrdu ? 'font-urdu text-sm leading-none' : ''
                 } ${
                   viewMode === 'descendants'
@@ -224,7 +227,7 @@ export function TreePage() {
               <button
                 type="button"
                 onClick={() => switchToFocus()}
-                className={`flex h-full cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-medium transition-all ${
+                className={`flex h-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-[11px] font-medium transition-all sm:px-2.5 sm:text-xs ${
                   isUrdu ? 'font-urdu text-sm leading-none' : ''
                 } ${
                   viewMode === 'focus'
@@ -237,7 +240,7 @@ export function TreePage() {
             </div>
 
             {viewMode === 'focus' ? (
-              <div className="w-44 shrink-0 sm:w-48">
+              <div className="w-36 shrink-0 sm:w-48">
                 <PersonPicker
                   compact
                   allowClear={false}
@@ -266,7 +269,7 @@ export function TreePage() {
                 type="button"
                 onClick={expandAllBranches}
                 title={t('expandAll')}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-primary hover:bg-surface-muted"
+                className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2 text-[11px] font-medium text-primary hover:bg-surface-muted sm:h-8 sm:px-2.5 sm:text-xs"
               >
                 <Expand className="h-3.5 w-3.5" />
                 <span className={`hidden md:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
@@ -280,7 +283,7 @@ export function TreePage() {
                 type="button"
                 onClick={resetToDefaultRoot}
                 title={t('reset')}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-text-muted hover:bg-surface-muted hover:text-text"
+                className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-border bg-surface px-2 text-[11px] font-medium text-text-muted hover:bg-surface-muted hover:text-text sm:h-8 sm:px-2.5 sm:text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span className={`hidden md:inline ${isUrdu ? 'font-urdu text-sm leading-none' : ''}`}>
@@ -293,7 +296,7 @@ export function TreePage() {
       ) : null}
 
       {isLoading ? (
-        <div className={`flex flex-1 min-h-[480px] items-center justify-center bg-surface-muted text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
+        <div className={`flex flex-1 min-h-0 items-center justify-center bg-surface-muted text-sm text-text-muted ${isUrdu ? 'font-urdu text-base' : ''}`}>
           {t('loadingTree')}
         </div>
       ) : persons.length === 0 ? (
@@ -331,82 +334,134 @@ export function TreePage() {
 
           {/* Slide-over Inspector / Inline Edit / Inline Quick-Add Drawer */}
           {hasDrawerOpen ? (
-            <div className="fixed inset-x-0 bottom-0 z-30 h-[62vh] max-h-[540px] lg:absolute lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:max-h-none lg:w-[360px]">
-              {editingPerson ? (
-                <aside
-                  aria-label={`Edit ${getFullName(editingPerson)}`}
-                  className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl lg:rounded-2xl"
-                >
-                  <div className="flex justify-center pt-2 lg:hidden" aria-hidden="true">
-                    <span className="h-1 w-10 rounded-full bg-border" />
-                  </div>
-                  <PersonFormEditor
-                    key={`panel-edit:${editingPerson.id}`}
-                    embedded
-                    id={editingPerson.id}
-                    isEditing
-                    existingPerson={editingPerson}
-                    originPage="tree"
-                    originFocusId={viewMode === 'focus' ? activeFocusId : ''}
-                    persons={persons}
+            <>
+              <div
+                className="fixed inset-0 z-25 bg-text/20 backdrop-blur-[0.5px] lg:hidden"
+                onClick={handleClearSelection}
+                aria-hidden="true"
+              />
+              <div
+                ref={sheetRef}
+                onTouchStart={(e) => {
+                  const target = e.target instanceof Element ? e.target : null
+                  if (!target?.closest('[data-sheet-handle="true"]')) return
+                  const touch = e.touches[0]
+                  if (!touch) return
+                  sheetDragRef.current = { active: true, startY: touch.clientY, deltaY: 0 }
+                  if (sheetRef.current) sheetRef.current.style.transition = 'none'
+                }}
+                onTouchMove={(e) => {
+                  if (!sheetDragRef.current.active) return
+                  const touch = e.touches[0]
+                  if (!touch) return
+                  const dy = Math.max(0, touch.clientY - sheetDragRef.current.startY)
+                  sheetDragRef.current.deltaY = dy
+                  if (sheetRef.current) {
+                    sheetRef.current.style.transform = `translateY(${dy}px)`
+                  }
+                }}
+                onTouchEnd={() => {
+                  if (!sheetDragRef.current.active) return
+                  const dy = sheetDragRef.current.deltaY
+                  sheetDragRef.current.active = false
+                  if (sheetRef.current) {
+                    sheetRef.current.style.transition = ''
+                    sheetRef.current.style.transform = ''
+                  }
+                  if (dy > 72) {
+                    handleClearSelection()
+                  }
+                }}
+                className={`fixed inset-x-0 bottom-0 z-30 transition-transform duration-150 lg:absolute lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:max-h-none lg:w-[360px] ${
+                  editingPerson || quickLinkPerson
+                    ? 'h-[88dvh] max-h-[88dvh]'
+                    : 'h-[56dvh] max-h-[540px]'
+                }`}
+              >
+                {editingPerson ? (
+                  <aside
+                    aria-label={`Edit ${getFullName(editingPerson)}`}
+                    className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-2xl lg:rounded-2xl lg:pb-0"
+                  >
+                    <div
+                      data-sheet-handle="true"
+                      className="flex touch-none justify-center pt-2.5 pb-1 lg:hidden"
+                      aria-hidden="true"
+                    >
+                      <span className="h-1 w-10 rounded-full bg-border" />
+                    </div>
+                    <PersonFormEditor
+                      key={`panel-edit:${editingPerson.id}`}
+                      embedded
+                      id={editingPerson.id}
+                      isEditing
+                      existingPerson={editingPerson}
+                      originPage="tree"
+                      originFocusId={viewMode === 'focus' ? activeFocusId : ''}
+                      persons={persons}
+                      graph={graph}
+                      onCancel={() => setEditingPersonId('')}
+                      onSaved={() => setEditingPersonId('')}
+                      onDeleted={() => {
+                        setEditingPersonId('')
+                        selectPerson('')
+                      }}
+                    />
+                  </aside>
+                ) : quickLinkPerson && quickLinkState ? (
+                  <aside
+                    aria-label={`Add relative for ${getFullName(quickLinkPerson)}`}
+                    className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface pb-[env(safe-area-inset-bottom)] shadow-2xl lg:rounded-2xl lg:pb-0"
+                  >
+                    <div
+                      data-sheet-handle="true"
+                      className="flex touch-none justify-center pt-2.5 pb-1 lg:hidden"
+                      aria-hidden="true"
+                    >
+                      <span className="h-1 w-10 rounded-full bg-border" />
+                    </div>
+                    <PersonFormEditor
+                      key={`panel:${quickLinkState.relation}:${quickLinkPerson.id}`}
+                      embedded
+                      isEditing={false}
+                      quickRelation={quickLinkState.relation}
+                      relativeId={quickLinkPerson.id}
+                      relativePerson={quickLinkPerson}
+                      originPage="tree"
+                      originFocusId={viewMode === 'focus' ? activeFocusId : ''}
+                      persons={persons}
+                      graph={graph}
+                      onSwitchRelation={(nextRel) =>
+                        setQuickLinkState((prev) => (prev ? { ...prev, relation: nextRel } : prev))
+                      }
+                      onCancel={() => setQuickLinkState(null)}
+                      onSaved={() => setQuickLinkState(null)}
+                    />
+                  </aside>
+                ) : selectedPerson ? (
+                  <SidePanel
+                    key={selectedPerson.id}
+                    person={selectedPerson}
                     graph={graph}
-                    onCancel={() => setEditingPersonId('')}
-                    onSaved={() => setEditingPersonId('')}
-                    onDeleted={() => {
+                    generation={generationByPersonId.get(selectedPerson.id)}
+                    canEdit={canEdit}
+                    onClose={() => {
                       setEditingPersonId('')
                       selectPerson('')
                     }}
+                    onLocate={() => locatePerson(selectedPerson.id)}
+                    onSelectPerson={(pid) => {
+                      setEditingPersonId('')
+                      setQuickLinkState(null)
+                      selectPerson(pid)
+                    }}
+                    onOpenRelModal={(type) => openQuickLinkPanel(type, selectedPerson.id)}
+                    onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
+                    onEditPerson={openEditPanel}
                   />
-                </aside>
-              ) : quickLinkPerson && quickLinkState ? (
-                <aside
-                  aria-label={`Add relative for ${getFullName(quickLinkPerson)}`}
-                  className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl lg:rounded-2xl"
-                >
-                  <div className="flex justify-center pt-2 lg:hidden" aria-hidden="true">
-                    <span className="h-1 w-10 rounded-full bg-border" />
-                  </div>
-                  <PersonFormEditor
-                    key={`panel:${quickLinkState.relation}:${quickLinkPerson.id}`}
-                    embedded
-                    isEditing={false}
-                    quickRelation={quickLinkState.relation}
-                    relativeId={quickLinkPerson.id}
-                    relativePerson={quickLinkPerson}
-                    originPage="tree"
-                    originFocusId={viewMode === 'focus' ? activeFocusId : ''}
-                    persons={persons}
-                    graph={graph}
-                    onSwitchRelation={(nextRel) =>
-                      setQuickLinkState((prev) => (prev ? { ...prev, relation: nextRel } : prev))
-                    }
-                    onCancel={() => setQuickLinkState(null)}
-                    onSaved={() => setQuickLinkState(null)}
-                  />
-                </aside>
-              ) : selectedPerson ? (
-                <SidePanel
-                  key={selectedPerson.id}
-                  person={selectedPerson}
-                  graph={graph}
-                  generation={generationByPersonId.get(selectedPerson.id)}
-                  canEdit={canEdit}
-                  onClose={() => {
-                    setEditingPersonId('')
-                    selectPerson('')
-                  }}
-                  onLocate={() => locatePerson(selectedPerson.id)}
-                  onSelectPerson={(pid) => {
-                    setEditingPersonId('')
-                    setQuickLinkState(null)
-                    selectPerson(pid)
-                  }}
-                  onOpenRelModal={(type) => openQuickLinkPanel(type, selectedPerson.id)}
-                  onOpenPhotoModal={(pid) => setRelModal({ type: 'photo', personId: pid })}
-                  onEditPerson={openEditPanel}
-                />
-              ) : null}
-            </div>
+                ) : null}
+              </div>
+            </>
           ) : null}
         </div>
       )}

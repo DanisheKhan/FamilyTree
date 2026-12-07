@@ -213,7 +213,7 @@ function RelationFinderBody({
             aria-label="Swap first and second person"
             className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
           >
-            <ArrowLeftRight className="h-4 w-4" />
+            <ArrowLeftRight className="h-4 w-4 rotate-90 sm:rotate-0" />
           </button>
         </div>
 
@@ -257,7 +257,6 @@ function RelationFinderBody({
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
               <input
                 type="search"
-                autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('filterMembersToCompare')}
@@ -268,7 +267,7 @@ function RelationFinderBody({
             </div>
           </div>
 
-          <div className="max-h-64 divide-y divide-border overflow-y-auto">
+          <div className="max-h-[42dvh] divide-y divide-border overflow-y-auto overscroll-contain sm:max-h-64">
             {filteredPeople.length === 0 ? (
               <div className={`px-4 py-8 text-center text-sm text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
                 {t('noMatchFound')}

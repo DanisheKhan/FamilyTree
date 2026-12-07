@@ -45,8 +45,8 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 shadow-xs">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-bg px-4 py-8 sm:py-12">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-8">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-sm font-bold tracking-tight text-white">
             KF

@@ -124,7 +124,7 @@ function RelativesDirectoryBody({
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {CATEGORY_OPTIONS.map((opt) => {
             const count =
               opt.key === 'all'
@@ -137,7 +137,7 @@ function RelativesDirectoryBody({
                 key={opt.key}
                 type="button"
                 onClick={() => setCategory(opt.key)}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                   isUrdu ? 'font-urdu' : ''
                 } ${
                   active
@@ -162,7 +162,7 @@ function RelativesDirectoryBody({
           <span className={isUrdu ? 'font-urdu text-xs' : 'eyebrow'}>{t('relationLabel')}</span>
         </div>
 
-        <div className="max-h-80 divide-y divide-border overflow-y-auto">
+        <div className="max-h-[45dvh] divide-y divide-border overflow-y-auto overscroll-contain sm:max-h-80">
           {filteredRelatives.length === 0 ? (
             <div className={`px-4 py-10 text-center text-sm text-text-muted ${isUrdu ? 'font-urdu' : ''}`}>
               {t('noRelativesFound')}
@@ -172,10 +172,10 @@ function RelativesDirectoryBody({
               const gen = generationMap.get(person.id)
               const primaryLabel = formatRelationLabel(relation, language)
               return (
-                <div
-                  key={person.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-surface-muted/45"
-                >
+                  <div
+                    key={person.id}
+                    className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-muted/45 sm:gap-3 sm:px-4"
+                  >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar person={person} size="sm" showStatusDot previewOnClick />
                     <div className="min-w-0">
@@ -220,7 +220,7 @@ function RelativesDirectoryBody({
                         }}
                         title="Locate on tree"
                         aria-label={`Locate ${getFullName(person)} on tree`}
-                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-text-muted hover:border-primary/40 hover:text-primary"
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-text-muted hover:border-primary/40 hover:text-primary sm:h-7 sm:w-7"
                       >
                         <Crosshair className="h-3.5 w-3.5" />
                       </button>
@@ -232,7 +232,7 @@ function RelativesDirectoryBody({
                         }}
                         title="Open profile"
                         aria-label={`Open ${getFullName(person)} profile`}
-                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-text-muted hover:border-primary/40 hover:text-primary"
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-text-muted hover:border-primary/40 hover:text-primary sm:h-7 sm:w-7"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </button>

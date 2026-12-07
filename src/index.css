@@ -53,8 +53,17 @@
   body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--bg);
     color: var(--text);
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -94,15 +103,25 @@
   background-image: radial-gradient(circle, rgba(23, 59, 46, 0.11) 1px, transparent 1px);
   background-size: 24px 24px;
   contain: layout style;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .tree-stage {
   position: relative;
   transform-origin: 0 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .tree-canvas-interacting .tree-stage {
   will-change: transform;
+}
+
+.tree-canvas-interacting .tree-card-item > div {
+  box-shadow: none !important;
 }
 
 .tree-overlay-bar {
@@ -146,6 +165,25 @@
 
 [data-zoom-tier="compact"] .tree-card-subline,
 [data-zoom-tier="standard"] .tree-card-subline {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .tree-card-actions {
+    display: none !important;
+  }
+
+  .tree-card-item:hover .tree-card-gen {
+    opacity: 1 !important;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 

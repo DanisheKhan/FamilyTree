@@ -47,7 +47,7 @@ import { useFamilyData } from './useFamilyData'
 
 function RelativeLinkRow({ person, badge, subtext, action }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-muted/40">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-muted/40 sm:flex-nowrap sm:gap-3">
       <Link to={`/people/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar person={person} size="sm" showStatusDot />
         <div className="min-w-0">
@@ -265,9 +265,9 @@ export function PersonProfilePage() {
       />
 
       {/* Top identity summary card */}
-      <Card className="p-6">
-        <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-          <div className="flex items-start gap-4">
+      <Card className="p-4 sm:p-6">
+        <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between md:gap-6">
+          <div className="flex flex-col items-start gap-4 sm:flex-row">
             <div className="relative shrink-0">
               <Avatar person={person} size="xl" showStatusDot previewOnClick />
               {canEdit ? (

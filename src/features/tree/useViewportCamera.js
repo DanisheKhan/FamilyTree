@@ -58,7 +58,7 @@ export function useViewportCamera({
     tx: 0,
     ty: 0,
     tScale: initialScale,
-    mode: 'idle', // 'idle' | 'drag' | 'wheel' | 'ease' | 'momentum'
+    mode: 'idle', // 'idle' | 'drag' | 'pinch' | 'wheel' | 'ease' | 'momentum'
     anchorX: 0,
     anchorY: 0,
     worldX: 0,
@@ -68,6 +68,10 @@ export function useViewportCamera({
     dirtyDrag: false,
     dragX: 0,
     dragY: 0,
+    dirtyPinch: false,
+    pinchX: 0,
+    pinchY: 0,
+    pinchScale: initialScale,
     easeDuration: 200,
     easeStartTime: 0,
     easeStartLogScale: Math.log(initialScale),
@@ -98,6 +102,8 @@ export function useViewportCamera({
     pinchWorldY: 0,
     pinchBaseScale: initialScale,
   })
+
+  const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
 
   const layoutRef = useRef(layout)
   useEffect(() => {
@@ -264,6 +270,16 @@ export function useViewportCamera({
           commitTransform(cam.dragX, cam.dragY, cam.scale)
         }
         // Keep loop warm while pointer drag is active so coalesced moves render on next vSync
+        cam.rafId = window.requestAnimationFrame(tick)
+        return
+      }
+
+      if (cam.mode === 'pinch') {
+        if (cam.dirtyPinch) {
+          cam.dirtyPinch = false
+          commitTransform(cam.pinchX, cam.pinchY, cam.pinchScale)
+        }
+        // Keep loop warm while 2-finger pinch is active so updates commit once per vSync
         cam.rafId = window.requestAnimationFrame(tick)
         return
       }
@@ -556,6 +572,9 @@ export function useViewportCamera({
       drag.pointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY })
 
       if (drag.pointers.size === 1) {
+        const rect = el.getBoundingClientRect()
+        containerRectRef.current = { left: rect.left, top: rect.top }
+        containerSizeRef.current = { width: rect.width, height: rect.height }
         drag.primaryId = e.pointerId
         drag.startX = e.clientX
         drag.startY = e.clientY
@@ -566,6 +585,9 @@ export function useViewportCamera({
         drag.lastY = e.clientY
         drag.lastTime = performance.now()
       } else if (drag.pointers.size === 2) {
+        const rect = el.getBoundingClientRect()
+        containerRectRef.current = { left: rect.left, top: rect.top }
+        containerSizeRef.current = { width: rect.width, height: rect.height }
         const pts = Array.from(drag.pointers.values())
         const dx = pts[1].clientX - pts[0].clientX
         const dy = pts[1].clientY - pts[0].clientY
@@ -576,8 +598,14 @@ export function useViewportCamera({
         drag.pinchWorldX = (midX - cam.x) / (cam.scale || 1)
         drag.pinchWorldY = (midY - cam.y) / (cam.scale || 1)
         drag.moved = true
-        beginInteraction()
         cancelAnimation()
+        beginInteraction()
+        cam.mode = 'pinch'
+        cam.dirtyPinch = false
+        cam.pinchX = cam.x
+        cam.pinchY = cam.y
+        cam.pinchScale = cam.scale
+        ensureLoop()
       }
     }
 
@@ -596,18 +624,24 @@ export function useViewportCamera({
         const midX = (pts[0].clientX + pts[1].clientX) / 2 - containerRectRef.current.left
         const midY = (pts[0].clientY + pts[1].clientY) / 2 - containerRectRef.current.top
         const nextScale = clampScale(drag.pinchBaseScale * (dist / drag.pinchDist))
-        const nextX = midX - drag.pinchWorldX * nextScale
-        const nextY = midY - drag.pinchWorldY * nextScale
-        commitTransform(nextX, nextY, nextScale)
+        cam.pinchX = midX - drag.pinchWorldX * nextScale
+        cam.pinchY = midY - drag.pinchWorldY * nextScale
+        cam.pinchScale = nextScale
+        cam.dirtyPinch = true
+        if (cam.mode !== 'pinch') {
+          cam.mode = 'pinch'
+        }
+        ensureLoop()
         return
       }
 
       if (e.pointerId !== drag.primaryId) return
       const dx = e.clientX - drag.startX
       const dy = e.clientY - drag.startY
+      const moveThresholdSq = e.pointerType === 'touch' ? 64 : 16
 
       if (!drag.moved) {
-        if (dx * dx + dy * dy <= 16) return
+        if (dx * dx + dy * dy <= moveThresholdSq) return
         drag.moved = true
         cancelAnimation()
         beginInteraction()
@@ -649,22 +683,49 @@ export function useViewportCamera({
       const drag = dragRef.current
       if (!drag.pointers.has(e.pointerId)) return
       const wasMoved = drag.moved
-      const isPrimary = e.pointerId === drag.primaryId
+      const cam = camRef.current
       drag.pointers.delete(e.pointerId)
 
-      if (drag.pointers.size === 0 && isPrimary) {
+      // Smooth 2-finger pinch -> 1-finger pan handoff without losing drag continuity
+      if (drag.pointers.size === 1) {
+        const [remainingId, remainingPt] = drag.pointers.entries().next().value
+        if (cam.dirtyPinch) {
+          cam.dirtyPinch = false
+          commitTransform(cam.pinchX, cam.pinchY, cam.pinchScale)
+        }
+        drag.primaryId = remainingId
+        drag.startX = remainingPt.clientX
+        drag.startY = remainingPt.clientY
+        drag.baseCamX = cam.x
+        drag.baseCamY = cam.y
+        drag.lastX = remainingPt.clientX
+        drag.lastY = remainingPt.clientY
+        drag.lastTime = performance.now()
+        drag.moved = true
+        cam.vx = 0
+        cam.vy = 0
+        cam.dirtyDrag = false
+        cam.mode = 'drag'
+        ensureLoop()
+        return
+      }
+
+      if (drag.pointers.size === 0) {
         drag.primaryId = null
         drag.moved = false
         el.style.cursor = ''
 
         if (wasMoved) {
           swallowNextClick()
-          const cam = camRef.current
+          if (cam.dirtyPinch) {
+            cam.dirtyPinch = false
+            commitTransform(cam.pinchX, cam.pinchY, cam.pinchScale)
+          }
           if (cam.dirtyDrag) {
             cam.dirtyDrag = false
             commitTransform(cam.dragX, cam.dragY, cam.scale)
           }
-          const recent = performance.now() - drag.lastTime < 65
+          const recent = performance.now() - drag.lastTime < 75
           const speed = Math.hypot(cam.vx, cam.vy)
           if (recent && speed > 0.08) {
             const maxV = 2.6
@@ -680,6 +741,34 @@ export function useViewportCamera({
             cam.vx = 0
             cam.vy = 0
             scheduleEndInteraction(80)
+          }
+        } else if (e.type === 'pointerup' && e.pointerType === 'touch') {
+          const isInteractiveTarget =
+            e.target instanceof Element &&
+            Boolean(e.target.closest('.tree-card-item, button, a, [data-canvas-overlay="true"]'))
+          if (!isInteractiveTarget) {
+            const now = performance.now()
+            const prev = lastTapRef.current
+            const distSq = (e.clientX - prev.x) ** 2 + (e.clientY - prev.y) ** 2
+            if (now - prev.time < 280 && distSq < 784) {
+              lastTapRef.current = { time: 0, x: 0, y: 0 }
+              swallowNextClick()
+              const anchorX = e.clientX - containerRectRef.current.left
+              const anchorY = e.clientY - containerRectRef.current.top
+              const worldX = (anchorX - cam.x) / (cam.scale || 1)
+              const worldY = (anchorY - cam.y) / (cam.scale || 1)
+              const nextScale = cam.scale >= 1.15 ? 0.75 : clampScale(cam.scale * 1.65)
+              easeTo(
+                anchorX - worldX * nextScale,
+                anchorY - worldY * nextScale,
+                nextScale,
+                220,
+                anchorX,
+                anchorY,
+              )
+            } else {
+              lastTapRef.current = { time: now, x: e.clientX, y: e.clientY }
+            }
           }
         }
       }
@@ -728,6 +817,7 @@ export function useViewportCamera({
     cancelAnimation,
     clampScale,
     commitTransform,
+    easeTo,
     ensureLoop,
     panBy,
     scheduleEndInteraction,

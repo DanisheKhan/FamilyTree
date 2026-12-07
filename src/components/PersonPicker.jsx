@@ -139,7 +139,7 @@ export function PersonPicker({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border">
+        <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain">
           {allowUnknown ? (
             <button
               type="button"
@@ -210,7 +210,7 @@ export function PersonPicker({
                 setOpen(false)
                 onCreateNew(query.trim())
               }}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-primary hover:bg-surface"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-medium text-primary hover:bg-surface"
             >
               <UserPlus className="h-3.5 w-3.5" />
               <span>
@@ -272,7 +272,7 @@ export function PersonPicker({
                   onChange('')
                 }
               }}
-              className="rounded p-0.5 text-text-muted hover:bg-surface-muted hover:text-text"
+              className="inline-flex h-6 w-6 items-center justify-center rounded text-text-muted hover:bg-surface-muted hover:text-text"
             >
               <X className="h-3.5 w-3.5" />
             </span>

@@ -140,7 +140,11 @@ export function SidePanel({
       className="flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl lg:rounded-2xl"
     >
       {/* Mobile sheet grab handle */}
-      <div className="flex justify-center pt-2 lg:hidden" aria-hidden="true">
+      <div
+        data-sheet-handle="true"
+        className="flex touch-none justify-center pt-2.5 pb-1 lg:hidden"
+        aria-hidden="true"
+      >
         <span className="h-1 w-10 rounded-full bg-border" />
       </div>
 
@@ -194,7 +198,7 @@ export function SidePanel({
               onClick={onLocate}
               aria-label="Center selected person on tree"
               title="Center on tree"
-              className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-primary"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-primary lg:h-8 lg:w-8"
             >
               <LocateFixed className="h-4 w-4" />
             </button>
@@ -203,7 +207,7 @@ export function SidePanel({
             type="button"
             onClick={onClose}
             aria-label="Close side panel"
-            className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-text lg:h-8 lg:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -466,7 +470,7 @@ export function SidePanel({
       </div>
 
       {/* Footer Actions */}
-      <div className="shrink-0 border-t border-border bg-surface px-4 py-3">
+      <div className="shrink-0 border-t border-border bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {canEdit ? (
           <div className="grid grid-cols-2 gap-2">
             {onEditPerson ? (
